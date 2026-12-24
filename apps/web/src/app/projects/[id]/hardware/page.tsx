@@ -36,6 +36,7 @@ function HardwareWorkspace() {
     try {
       const v = localStorage.getItem(KEY) as View | null;
       if (v) setView(v);
+      else if (window.innerWidth < 860) setView("canvas"); // two panes do not fit on a phone
     } catch {}
   }, [params]);
   function choose(v: View) {
@@ -77,7 +78,7 @@ function HardwareWorkspace() {
                 role="tab"
                 aria-selected={view === v.id}
                 onClick={() => choose(v.id)}
-                className={clsx("relative flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors", view === v.id ? "text-white" : "text-muted hover:text-fg")}
+                className={clsx("relative flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors", view === v.id ? "text-on-accent" : "text-muted hover:text-fg")}
               >
                 {view === v.id && <motion.span layoutId="hw-view" className="absolute inset-0 rounded-lg bg-accent" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
                 <v.icon className="relative size-3.5" />

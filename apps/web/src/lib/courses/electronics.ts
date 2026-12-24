@@ -8,8 +8,7 @@ export const ELECTRONICS: Module = {
   tagline: "Voltage, pins and wiring — without the magic smoke",
   description:
     "Learn the electronics you actually need for robots: Ohm's law, ground and safety, how microcontroller pins work, the I²C, UART, SPI and CAN buses, wiring real sensors, and designing a safe power system.",
-  color: "#e8a400",
-  dark: "#b98300",
+  color: "var(--rf-module)",
   photo: "breadboard",
   outcomes: [
     "Use Ohm's law to calculate currents, resistors and power",

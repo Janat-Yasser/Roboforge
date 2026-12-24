@@ -20,6 +20,8 @@ function cssVar(name: string, fallback: string): string {
 
 /** Draws the arena, trail, sensor rays and robot. Returns the world-to-screen mapping. */
 export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: RobotSim, pad = 28): { scale: number; ox: number; oy: number } {
+  // Before layout, or on a very small screen, there is no room to draw; a negative radius would throw.
+  if (W <= pad * 2 + 20 || H <= pad * 2 + 20) return { scale: 1, ox: 0, oy: 0 };
   const dpr = window.devicePixelRatio || 1;
   // Canvas sizes are whole pixels; without rounding, 125% display scaling resized it every frame.
   const pw = Math.round(W * dpr);
@@ -45,9 +47,9 @@ export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: Robo
     grid: cssVar("--rf-grid", "rgba(0,0,0,.06)"),
     border: cssVar("--rf-border-strong", "#c7d1e0"),
     block: cssVar("--rf-raised", "#eef2f8"),
-    fg: cssVar("--rf-fg", "#0e1b3d"),
+    fg: cssVar("--rf-fg", "#0f1a21"),
     faint: cssVar("--rf-faint", "#8794ae"),
-    accent: cssVar("--rf-accent", "#1e6bff"),
+    accent: cssVar("--rf-accent", "#16242e"),
     ray: cssVar("--rf-sig-uart", "#0ea5a0"),
     err: cssVar("--rf-err", "#e5484d"),
     warn: cssVar("--rf-warn", "#d98a00"),
@@ -317,7 +319,7 @@ export function Simulator() {
           </button>
           <div className="ml-1 flex overflow-hidden rounded-lg border border-border">
             {SPEEDS.map((s) => (
-              <button key={s} onClick={() => setSpeed(s)} className={clsx("px-2.5 py-1 text-[12px] font-medium", speed === s ? "bg-accent text-white" : "bg-panel text-muted hover:bg-panel-2")}>
+              <button key={s} onClick={() => setSpeed(s)} className={clsx("px-2.5 py-1 text-[12px] font-medium", speed === s ? "bg-accent text-on-accent" : "bg-panel text-muted hover:bg-panel-2")}>
                 {s}×
               </button>
             ))}
@@ -376,7 +378,7 @@ export function Simulator() {
             <div className="panel-title">State</div>
             <div className="flex flex-wrap gap-1.5 p-3">
               {ir.behavior.states.map((s) => (
-                <span key={s} className={clsx("chip font-mono", sim.runtime.state === s ? "bg-accent text-white" : "bg-raised text-muted")}>{s}</span>
+                <span key={s} className={clsx("chip font-mono", sim.runtime.state === s ? "bg-accent text-on-accent" : "bg-raised text-muted")}>{s}</span>
               ))}
             </div>
           </>

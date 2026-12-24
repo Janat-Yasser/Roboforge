@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PartGlyph } from "@/components/parts/part-glyph";
-import { CATEGORY_COLOR, SIGNAL_COLOR, signalClass } from "@/components/hardware/pin-style";
-import { Reveal } from "@/components/ui/reveal";
+import { SIGNAL_COLOR, signalClass } from "@/components/hardware/pin-style";
 import { publicParts } from "@/server/services/public-catalog";
 
 async function find(id: string) {
@@ -33,44 +32,38 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
     ...(p.sensor ? ([["Measures", p.sensor.channels.map((c) => `${c.label} (${c.unit})`).join(", ")]] as [string, string][]) : []),
   ];
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-24">
-      <Link href="/parts" className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[14px] font-semibold text-muted hover:bg-raised hover:text-fg"><ArrowLeft className="size-4" /> Parts library</Link>
-      <div className="mt-6 grid gap-10 lg:grid-cols-[400px_1fr]">
-        <Reveal>
-          <div className="relative grid aspect-square place-items-center overflow-hidden rounded-[32px]" style={{ background: `color-mix(in srgb, ${CATEGORY_COLOR[p.category]} 16%, var(--rf-panel))` }}><span className="absolute -right-10 -top-10 size-40 rounded-full opacity-25" style={{ background: CATEGORY_COLOR[p.category] }} /><span className="absolute bottom-6 left-6 size-12 rotate-12 rounded-2xl opacity-25" style={{ background: CATEGORY_COLOR[p.category] }} />
-            <PartGlyph def={p} size={240} />
-          </div>
-          <Link href="/signup" className="btn-ink mt-6 w-full">Use it in a robot <ArrowRight className="size-4" /></Link>
+    <div className="site pb-28">
+      <Link href="/parts" className="mt-8 inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-fg"><ArrowLeft className="size-4" /> Parts library</Link>
+      <div className="mt-8 grid gap-12 lg:grid-cols-[360px_1fr]">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="grid aspect-square place-items-center rounded-3xl bg-panel"><PartGlyph def={p} size={250} /></div>
+          <Link href="/signup" className="btn-ink mt-4 w-full">Use it in a robot</Link>
           {p.datasheetUrl && (
-            <a href={p.datasheetUrl} target="_blank" rel="noreferrer" className="btn-line mt-3 w-full">Datasheet <ExternalLink className="size-3.5" /></a>
+            <a href={p.datasheetUrl} target="_blank" rel="noreferrer" className="btn-line mt-2 w-full">Datasheet <ExternalLink className="size-3.5" /></a>
           )}
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="flex items-center gap-2"><span className="rounded-full px-3 py-1 text-[12.5px] font-bold text-white" style={{ background: CATEGORY_COLOR[p.category] }}>{p.category.replace("_", " ")}</span><span className="text-[14px] font-semibold text-muted">{p.manufacturer}</span></div>
-          <h1 className="display mt-4 text-[40px] sm:text-[54px]">{p.name}</h1>
-          <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-muted">{p.description}</p>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            {specs.map(([k, v]) => (
-              <div key={k} className="rounded-2xl border border-border bg-panel p-4 shadow-[var(--rf-shadow)]">
-                <div className="text-[12.5px] font-bold text-muted">{k}</div>
-                <div className="mt-1 text-[15.5px] font-bold">{v}</div>
-              </div>
+        </div>
+        <div className="min-w-0">
+          <h1 className="display text-[clamp(34px,4.6vw,64px)]">{p.name}</h1>
+          <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed text-muted">{p.description}</p>
+          <dl className="mt-10 grid gap-x-10 sm:grid-cols-2">
+            {[["Maker", p.manufacturer] as [string, string], ...specs].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-6 border-t border-border py-3 text-[15px]"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>
             ))}
-          </div>
-          <h2 className="display mt-12 text-[30px]">Pinout <span className="text-muted">· {p.pins.length} pins</span></h2>
-          <div className="mt-4 overflow-hidden rounded-3xl border border-border bg-panel shadow-[var(--rf-shadow)]">
+          </dl>
+          <h2 className="display mt-14 text-[30px]">{p.pins.length} pins</h2>
+          <div className="mt-4 overflow-x-auto rounded-2xl bg-panel">
             <table className="w-full text-[13px]">
-              <thead className="bg-panel-2 text-left text-[12.5px] font-bold text-muted">
+              <thead className="bg-panel-2 text-left text-[12.5px] text-muted">
                 <tr className="border-b border-border"><th className="py-3 pl-5 pr-4">Pin</th><th className="py-2">Type</th><th className="py-2 pr-4">Can do / notes</th></tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {p.pins.map((pin) => (
                   <tr key={pin.name}>
-                    <td className="py-2.5 pl-5 pr-4 font-mono font-semibold">
+                    <td className="whitespace-nowrap py-2.5 pl-5 pr-4 font-mono">
                       <span className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ background: SIGNAL_COLOR[signalClass(pin.type)] }} />
                       {pin.label ?? pin.name}
                     </td>
-                    <td className="py-2 text-muted">{pin.type.replace("_", " ")}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-muted">{pin.type.replace("_", " ")}</td>
                     <td className="py-2 pr-4 text-muted">
                       {[
                         pin.functions?.map((f) => f.fn).filter((f, i, a) => a.indexOf(f) === i).join(", "),
@@ -85,7 +78,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
               </tbody>
             </table>
           </div>
-        </Reveal>
+        </div>
       </div>
     </div>
   );

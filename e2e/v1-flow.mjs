@@ -36,7 +36,14 @@ const handle = (text, id) => node(text).locator(`.react-flow__handle[data-handle
 async function drag(from, to) {
   const wires = () => page.locator(".react-flow__edge").count();
   const before = await wires();
-  for (let attempt = 0; attempt < 3 && (await wires()) === before; attempt++) await dragOnce(from, to);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await dragOnce(from, to);
+    // A busy page can take a moment to draw the wire; dragging again too early would add nothing or undo it.
+    for (let i = 0; i < 20; i++) {
+      if ((await wires()) > before) return;
+      await page.waitForTimeout(100);
+    }
+  }
 }
 async function dragOnce(from, to) {
   const a = await from.boundingBox();

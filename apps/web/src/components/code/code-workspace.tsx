@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, FileCode2, FolderClosed, Lock, Save, Search,
 import { parseRegions } from "@roboforge/codegen";
 import { api } from "@/lib/api";
 import { useProject } from "@/lib/store";
+import { defineEditorThemes, editorTheme } from "@/lib/monaco";
 import { toast } from "@/lib/toast";
 
 loader.config({ paths: { vs: "/monaco/vs" } });
@@ -338,7 +339,7 @@ export function CodeWorkspace() {
             </div>
             <div className="min-h-0 flex-1">
               <Editor
-                theme={resolvedTheme === "light" ? "vs" : "vs-dark"}
+                beforeMount={defineEditorThemes} theme={editorTheme(resolvedTheme)}
                 path={tab.path}
                 language={language(tab.path)}
                 value={tab.content}

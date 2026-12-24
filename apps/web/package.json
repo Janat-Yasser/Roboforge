@@ -11,6 +11,8 @@
     "postinstall": "node scripts/copy-monaco.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@monaco-editor/react": "^4.7.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",

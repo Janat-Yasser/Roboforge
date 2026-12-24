@@ -78,7 +78,7 @@ export function ValidationBar() {
         </motion.div>
       )}
       </AnimatePresence>
-      <footer className="flex h-8 shrink-0 items-center gap-3 border-t border-border bg-panel px-3 text-[11.5px]">
+      <footer className="flex h-8 shrink-0 items-center no-scrollbar gap-3 overflow-x-auto whitespace-nowrap border-t border-border bg-panel px-3 text-[12px]">
         <button className={clsx("flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium transition-colors", r.ok ? "bg-ok/10" : "bg-err/10")} onClick={() => setOpen((v) => !v)} data-testid="problems-toggle">
           {r.ok ? <CheckCircle2 className="size-3.5 text-ok" /> : <XCircle className="size-3.5 text-err" />}
           <span className={r.ok ? "text-ok" : "text-err"}>{r.ok ? "Design valid" : `${r.counts.error} error${r.counts.error === 1 ? "" : "s"}`}</span>
@@ -91,7 +91,7 @@ export function ValidationBar() {
             <SeverityIcon s={s} className="size-3" /> {CATEGORY_LABEL[c]}
           </span>
         ))}
-        <span className="ml-auto text-faint">targets: {analysis.targets.join(", ")}</span>
+        <span className="ml-auto hidden text-faint lg:inline">Code for {analysis.targets.join(", ")}</span>
       </footer>
     </>
   );
