@@ -108,5 +108,11 @@ export function toIdentifier(input: string, fallback = "robot"): string {
     .replace(/^_+|_+$/g, "")
     .replace(/_+/g, "_");
   if (!s) return fallback;
-  return /^[a-z_]/.test(s) ? s : `_${s}`;
+  // ROS 2 package names must start with a letter, so "3D Bot" becomes robot_3d_bot, not _3d_bot.
+  return /^[a-z]/.test(s) ? s : `${fallback}_${s}`;
+}
+
+/** Collapses free text (labels, display names) to one line that is safe inside a code comment. */
+export function oneLine(text: string): string {
+  return text.replace(/[\s\u0000-\u001f\u0085\u2028\u2029]+/g, " ").trim().replace(/\\+$/, "");
 }

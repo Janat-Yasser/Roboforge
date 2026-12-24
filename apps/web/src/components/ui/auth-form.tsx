@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { safeNextPath } from "@/lib/safe-url";
 import { PHOTOS, unsplash, type PhotoKey } from "@/lib/photos";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Logo, Wordmark } from "./logo";
@@ -80,7 +81,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setError(null);
     try {
       await api(`/api/auth/${mode}`, { method: "POST", json: signup ? { email, name, password } : { email, password } });
-      router.push(params.get("next") ?? "/projects");
+      router.push(safeNextPath(params.get("next")));
       router.refresh();
     } catch (err) {
       setError((err as Error).message);

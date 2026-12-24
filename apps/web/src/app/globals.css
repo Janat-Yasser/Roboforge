@@ -350,12 +350,6 @@ body {
 .rf-user-region { background: color-mix(in srgb, var(--rf-ok) 9%, transparent); }
 .rf-user-region-gutter { border-left: 3px solid var(--color-ok); margin-left: 3px; }
 
-/* Lenis smooth scrolling */
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
-.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
-.lenis.lenis-stopped { overflow: hidden; }
-
 /* Photo credit */
 .credit {
   @apply text-[11px] text-faint;

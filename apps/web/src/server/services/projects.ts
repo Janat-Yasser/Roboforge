@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { applyCommands, RobotSpec, toIdentifier } from "@roboforge/spec";
 import { createFromTemplate, type TemplateId } from "@roboforge/ir";
 import { getDb, memberships, projectRevisions, projects } from "@roboforge/db";
 import type { SessionUser } from "../auth";
-import { ApiError, forbidden, notFound } from "../http";
+import { ApiError, forbidden, notFound, pgErrorCode, UNIQUE_VIOLATION } from "../http";
 import { getCatalog } from "./catalog";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -42,10 +42,15 @@ export async function createProject(user: SessionUser, input: { name: string; de
   const spec = createFromTemplate(input.template, catalog, ident, input.name);
   if (input.description) spec.robot.description = input.description;
   const db = getDb();
-  return db.transaction(async (tx) => {
-    const base = ident.replace(/_/g, "-");
-    const [{ n }] = (await tx.execute(sql`select count(*)::int as n from projects where org_id = ${user.orgId} and slug like ${base + "%"}`)).rows as [{ n: number }];
-    const slug = n ? `${base}-${n + 1}` : base;
+  const base = ident.replace(/_/g, "-");
+  const insert = () => db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ slug: projects.slug })
+      .from(projects)
+      .where(and(eq(projects.orgId, user.orgId), or(eq(projects.slug, base), like(projects.slug, `${base}-%`))));
+    const taken = new Set(rows.map((r) => r.slug));
+    let slug = base;
+    for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
     const [p] = await tx
       .insert(projects)
       .values({ orgId: user.orgId, name: input.name, slug, description: input.description ?? "", spec, revision: 1, createdById: user.id })
@@ -53,6 +58,14 @@ export async function createProject(user: SessionUser, input: { name: string; de
     await tx.insert(projectRevisions).values({ projectId: p!.id, number: 1, spec, commands: [], message: `Created from template '${input.template}'`, authorId: user.id });
     return p!;
   });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await insert();
+    } catch (e) {
+      // Another request took the same slug between the lookup and the insert.
+      if (attempt >= 5 || pgErrorCode(e) !== UNIQUE_VIOLATION) throw e;
+    }
+  }
 }
 
 /**
@@ -71,7 +84,7 @@ export async function applyProjectCommands(user: SessionUser, projectId: string,
     }
     const spec = applyCommands(RobotSpec.parse(row.spec), commands, { catalog });
     const revision = row.revision + 1;
-    await tx.update(projects).set({ spec, revision, updatedAt: new Date(), name: spec.robot.displayName }).where(eq(projects.id, projectId));
+    await tx.update(projects).set({ spec, revision, updatedAt: new Date(), name: spec.robot.displayName, description: spec.robot.description }).where(eq(projects.id, projectId));
     await tx.insert(projectRevisions).values({ projectId, number: revision, spec, commands, message: message ?? summarize(commands), authorId: user.id });
     return { revision, spec };
   });

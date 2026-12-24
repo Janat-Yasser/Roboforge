@@ -274,15 +274,24 @@ function applyOne(spec: RobotSpec, cmd: Command, ctx: CommandContext): RobotSpec
       return s;
     }
     case "spec.replace": {
-      const ids = new Set<string>();
-      for (const c of cmd.spec.components) {
-        if (ids.has(c.id)) fail("DUPLICATE_ID", `Duplicate component id '${c.id}'.`);
-        ids.add(c.id);
-      }
-      for (const w of cmd.spec.connections) {
-        if (!ids.has(w.from.componentId) || !ids.has(w.to.componentId)) {
-          fail("COMPONENT_NOT_FOUND", `Connection '${w.id}' references a missing component.`);
+      // Hand-edited YAML must satisfy the same integrity rules as the individual commands.
+      const unique = (what: string, keys: string[]) => {
+        const seen = new Set<string>();
+        for (const k of keys) {
+          if (seen.has(k)) fail("DUPLICATE_ID", `Duplicate ${what} '${k}'.`);
+          seen.add(k);
         }
+      };
+      const b = cmd.spec.behavior;
+      unique("component id", cmd.spec.components.map((c) => c.id));
+      unique("connection id", cmd.spec.connections.map((w) => w.id));
+      unique("behavior node id", b.nodes.map((n) => n.id));
+      unique("behavior edge id", b.edges.map((e) => e.id));
+      unique("variable", b.variables.map((v) => v.name));
+      unique("state", b.states);
+      for (const w of cmd.spec.connections) {
+        requirePin(cmd.spec, ctx, w.from.componentId, w.from.pin);
+        requirePin(cmd.spec, ctx, w.to.componentId, w.to.pin);
       }
       return structuredClone(cmd.spec);
     }

@@ -5,16 +5,25 @@
  * → generate → inspect code → build (sandboxed tests) → export zip.
  *
  *   BASE_URL=http://localhost:3000 SHOTS=/tmp/shots node e2e/v1-flow.mjs
+ *
+ * Exits with code 1 if any check fails. Needs a build worker. CHROME_PATH uses an installed browser
+ * instead of Playwright's own.
  */
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS ?? "e2e/screenshots";
 mkdirSync(SHOTS, { recursive: true });
 const step = (m) => console.log(`\n▶ ${m}`);
 
-const browser = await chromium.launch();
+const failures = [];
+const check = (ok, what) => {
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const page = await browser.newPage({ viewport: { width: 1680, height: 1000 }, acceptDownloads: true });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -23,7 +32,13 @@ const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 /** Canvas node by exact instance name. */
 const node = (name) => page.locator(".react-flow__node").filter({ has: page.locator("div.font-mono", { hasText: new RegExp(`^${name}$`) }) }).first();
 const handle = (text, id) => node(text).locator(`.react-flow__handle[data-handleid="${id}"]`);
+/** Drags a wire between two handles; tries again if the canvas was still settling. */
 async function drag(from, to) {
+  const wires = () => page.locator(".react-flow__edge").count();
+  const before = await wires();
+  for (let attempt = 0; attempt < 3 && (await wires()) === before; attempt++) await dragOnce(from, to);
+}
+async function dragOnce(from, to) {
   const a = await from.boundingBox();
   const b = await to.boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -49,13 +64,14 @@ await page.waitForURL("**/overview");
 
 step("Hardware: add ESP32, two motors, motor driver, distance sensor, battery, 5 V buck, e-stop");
 await page.click("nav >> text=Hardware");
+await page.getByRole("tab", { name: "Canvas" }).click(); // the split view leaves too little room to hit single pins
 for (const id of ["lipo-2s-2200", "lm2596-buck", "esp32-devkitc", "tb6612fng-breakout", "dc-gearmotor-12v", "dc-gearmotor-12v", "vl53l0x-breakout", "estop-button-nc"]) {
   await page.locator(`[data-testid=add-${id}]`).click({ force: true });
   await page.waitForTimeout(300);
 }
 await page.click(".react-flow__controls-fitview");
 await page.waitForTimeout(500);
-console.log("  components on canvas:", await page.locator(".react-flow__node").count());
+check((await page.locator(".react-flow__node").count()) === 8, "8 components on the canvas");
 
 step("Wire power by hand, then auto-wire the rest");
 await drag(handle("regulator", "VIN"), handle("battery", "BAT+"));
@@ -76,7 +92,7 @@ await page.click("[data-testid=problems-toggle]");
 await page.waitForTimeout(300);
 await shot("01-validation-error");
 const logicErr = await page.locator("text=LOGIC_LEVEL_MISMATCH").count();
-console.log("  LOGIC_LEVEL_MISMATCH shown:", logicErr > 0);
+check(logicErr > 0, "validation reports LOGIC_LEVEL_MISMATCH");
 await page.click("[data-testid=problems-toggle]");
 
 step("Fix: remove the 5 V wire and power the sensor from 3V3");
@@ -95,7 +111,7 @@ step("Wiring view: derived pin assignments, buses and power budget");
 await page.click("nav >> text=Wiring");
 await page.waitForTimeout(1200);
 await shot("03-wiring");
-console.log("  pin rows:", await page.locator("[data-testid=pin-table] tbody tr").count());
+check((await page.locator("[data-testid=pin-table] tbody tr").count()) >= 10, "pin table lists the wired controller pins");
 
 step("Behavior: obstacle avoidance built from the palette");
 await page.click("nav >> text=Behavior");
@@ -122,7 +138,8 @@ await page.click(".react-flow__controls-fitview");
 await b("Condition").click();
 await page.waitForTimeout(400);
 await shot("04-behavior");
-console.log("  edges:", await page.locator(".react-flow__edge").count(), " status:", await statusText());
+check((await page.locator(".react-flow__edge").count()) === 8, "8 transitions in the behavior graph");
+console.log("  status:", await statusText());
 
 step("Generate code and inspect it");
 await page.click("button:has-text('Generate')");
@@ -141,13 +158,15 @@ await page.click("[data-testid=start-build]");
 await page.locator("[data-testid=build-log]").getByText(/BUILD (SUCCEEDED|FAILED)/).waitFor({ timeout: 180000 });
 await page.waitForTimeout(1000);
 await shot("07-build");
-console.log("  result:", await page.locator("[data-testid=build-log]").getByText(/BUILD (SUCCEEDED|FAILED)/).innerText());
+check((await page.locator("[data-testid=build-log]").getByText("BUILD SUCCEEDED").count()) > 0, "build succeeds");
+const [artifact] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }).catch(() => null), page.click("a:has-text('Artifacts')")]);
+check(artifact?.suggestedFilename().endsWith(".zip"), "build artifact downloads");
 
 step("Export the Git-ready project");
 const [download] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('Export')")]);
 const zipPath = `${SHOTS}/${download.suggestedFilename()}`;
 await download.saveAs(zipPath);
-console.log("  exported:", zipPath);
+check(statSync(zipPath).size > 10_000, `project exports to ${zipPath}`);
 
 await page.click("nav >> text=Docs");
 await page.click("text=Wiring & power");
@@ -158,5 +177,9 @@ await page.waitForTimeout(1500);
 await shot("09-overview");
 
 writeFileSync(`${SHOTS}/errors.json`, JSON.stringify(errors, null, 2));
-console.log(`\nbrowser errors: ${errors.length}`);
+check(errors.length === 0, `no browser errors${errors.length ? `: ${errors[0]}` : ""}`);
 await browser.close();
+if (failures.length) {
+  console.error(`\n${failures.length} check(s) failed`);
+  process.exit(1);
+}

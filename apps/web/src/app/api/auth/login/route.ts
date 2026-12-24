@@ -11,5 +11,6 @@ export const POST = route(async (req) => {
   const { email, password } = await body(req, Input);
   enforce(limiter(`login-email:${email.toLowerCase()}`, LIMITS.loginPerEmail), "sign-in attempts");
   await createSession(await logIn(email, password));
+  limiter.reset(`login-email:${email.toLowerCase()}`);
   return { ok: true };
 });

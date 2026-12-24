@@ -12,12 +12,14 @@ export const BUILD_STEPS: string[] = ["checkout", "validate", "materialize", "fi
 
 export async function enqueueBuild(user: SessionUser, projectId: string) {
   const p = await getProjectForUser(user, projectId, true);
+  let revision = p.revision;
   if (p.generatedRevision !== p.revision) {
     const g = await generateForProject(user, projectId);
     if (!g.ok) throw new ApiError(409, "VALIDATION_ERRORS", "Fix validation errors before building.", { diagnostics: g.blockedBy });
+    revision = g.revision;
   }
   const steps: BuildStep[] = BUILD_STEPS.map((name) => ({ name, status: "pending" }));
-  const [b] = await getDb().insert(builds).values({ projectId, revision: p.revision, requestedById: user.id, steps }).returning();
+  const [b] = await getDb().insert(builds).values({ projectId, revision, requestedById: user.id, steps }).returning();
   return b!;
 }
 
@@ -44,8 +46,13 @@ export async function logsAfter(buildId: string, afterId: number) {
 
 export async function cancelBuild(user: SessionUser, buildId: string) {
   const b = await getBuild(user, buildId);
-  if (b.status !== "queued") throw new ApiError(409, "NOT_CANCELABLE", "Only queued builds can be canceled.");
-  await getDb().update(builds).set({ status: "canceled", finishedAt: new Date() }).where(and(eq(builds.id, buildId), eq(builds.status, "queued")));
+  await getProjectForUser(user, b.projectId, true);
+  const canceled = await getDb()
+    .update(builds)
+    .set({ status: "canceled", finishedAt: new Date() })
+    .where(and(eq(builds.id, buildId), eq(builds.status, "queued")))
+    .returning({ id: builds.id });
+  if (!canceled.length) throw new ApiError(409, "NOT_CANCELABLE", "Only queued builds can be canceled.");
 }
 
 export async function getArtifact(user: SessionUser, buildId: string) {

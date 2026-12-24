@@ -23,7 +23,13 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: { error?: { code?: string; message?: string; details?: unknown } } = {};
+  try {
+    if (text) data = JSON.parse(text);
+  } catch {
+    // A proxy or crash page instead of JSON; the status code below still tells what happened.
+    if (res.ok) throw new ApiClientError(res.status, "INVALID_RESPONSE", "The server sent an unreadable answer.");
+  }
   if (!res.ok) {
     const e = data?.error ?? {};
     throw new ApiClientError(res.status, e.code ?? "HTTP_ERROR", e.message ?? `Request failed (${res.status})`, e.details);

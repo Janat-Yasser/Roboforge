@@ -70,7 +70,8 @@ const HBRIDGE_CPP = `${B("Driver: H-bridge DC motor channel")}
 namespace rf {
 
 namespace {
-constexpr uint8_t kPwmBits = 10;
+// 9 bits keeps every frequency the driver boards accept (up to 100 kHz) within the 80 MHz LEDC clock.
+constexpr uint8_t kPwmBits = 9;
 constexpr uint32_t kPwmMax = (1u << kPwmBits) - 1u;
 }  // namespace
 
@@ -84,7 +85,7 @@ bool HBridgeMotor::begin() {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   if (!ledcAttach(pwm_, frequency_, kPwmBits)) return false;
 #else
-  ledcSetup(channel_, frequency_, kPwmBits);
+  if (ledcSetup(channel_, frequency_, kPwmBits) == 0) return false;
   ledcAttachPin(pwm_, channel_);
 #endif
 #else
@@ -145,7 +146,9 @@ namespace rf {
 
 class Vl53l0xSensor : public IDistanceSensor {
  public:
-  Vl53l0xSensor(TwoWire& wire, uint8_t address, uint32_t timingBudgetMs, float maxRangeM);
+  /** @param xshutPin  shutdown pin held LOW by RobotHardware until this sensor's turn, or -1 */
+  Vl53l0xSensor(TwoWire& wire, uint8_t address, uint32_t timingBudgetMs, float maxRangeM, int16_t xshutPin = -1);
+  /** Wakes the sensor and moves it from the power-on address 0x29 to its configured address. */
   bool begin();
   /** Non-blocking: returns the latest sample (at most one timing budget old). */
   bool readDistanceM(float& out) override;
@@ -156,6 +159,7 @@ class Vl53l0xSensor : public IDistanceSensor {
   uint8_t address_;
   uint32_t budgetMs_;
   float maxRangeM_;
+  int16_t xshut_;
   float last_ = 0.0f;
   uint32_t lastMs_ = 0;
   bool ok_ = false;
@@ -176,13 +180,22 @@ constexpr uint8_t kDefaultAddress = 0x29;
 constexpr uint16_t kNoTargetMm = 8190;  // sensor reports 8190/8191 when nothing is in range
 }  // namespace
 
-Vl53l0xSensor::Vl53l0xSensor(TwoWire& wire, uint8_t address, uint32_t timingBudgetMs, float maxRangeM)
-    : wire_(wire), address_(address), budgetMs_(timingBudgetMs), maxRangeM_(maxRangeM) {}
+Vl53l0xSensor::Vl53l0xSensor(TwoWire& wire, uint8_t address, uint32_t timingBudgetMs, float maxRangeM, int16_t xshutPin)
+    : wire_(wire), address_(address), budgetMs_(timingBudgetMs), maxRangeM_(maxRangeM), xshut_(xshutPin) {}
 
 bool Vl53l0xSensor::begin() {
+  if (xshut_ >= 0) {
+    pinMode(static_cast<uint8_t>(xshut_), INPUT);  // released: the carrier's pull-up enables the sensor
+    delay(2);
+  }
   dev_.setBus(&wire_);
   dev_.setTimeout(100);
-  if (!dev_.init()) return false;
+  if (!dev_.init()) {
+    // After a reset without a power cycle the sensor still answers at its configured address.
+    if (address_ == kDefaultAddress) return false;
+    dev_.setAddress(address_);
+    if (!dev_.init()) return false;
+  }
   if (address_ != kDefaultAddress) dev_.setAddress(address_);
   dev_.setMeasurementTimingBudget(budgetMs_ * 1000u);
   dev_.startContinuous();
@@ -222,13 +235,17 @@ class HcSr04Sensor : public IDistanceSensor {
  public:
   HcSr04Sensor(uint8_t trigPin, uint8_t echoPin, uint32_t timeoutUs, float maxRangeM);
   bool begin();
-  /** Blocking for up to timeoutUs (default 25 ms). */
+  /**
+   * Blocking for up to timeoutUs (default 25 ms). "Nothing in range" reads as the maximum range;
+   * a sensor that never raises ECHO (unplugged, unpowered) is a failed read, not a clear path.
+   */
   bool readDistanceM(float& out) override;
 
  private:
   uint8_t trig_, echo_;
   uint32_t timeoutUs_;
   float maxRangeM_;
+  bool echoPending_ = false;
 };
 
 }  // namespace rf
@@ -251,6 +268,11 @@ bool HcSr04Sensor::begin() {
 }
 
 bool HcSr04Sensor::readDistanceM(float& out) {
+  if (echoPending_ && digitalRead(echo_) == HIGH) {
+    out = maxRangeM_;  // the previous ping found nothing and the sensor is still timing out
+    return true;
+  }
+  echoPending_ = false;
   digitalWrite(trig_, LOW);
   delayMicroseconds(2);
   digitalWrite(trig_, HIGH);
@@ -258,6 +280,8 @@ bool HcSr04Sensor::readDistanceM(float& out) {
   digitalWrite(trig_, LOW);
   const unsigned long us = pulseIn(echo_, HIGH, timeoutUs_);
   if (us == 0) {
+    if (digitalRead(echo_) != HIGH) return false;  // ECHO never rose: no sensor there
+    echoPending_ = true;
     out = maxRangeM_;  // no echo within timeout: nothing in range
     return true;
   }

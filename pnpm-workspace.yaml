@@ -2,8 +2,5 @@ packages:
   - "packages/*"
   - "apps/*"
 onlyBuiltDependencies:
-  - "@prisma/client"
-  - "@prisma/engines"
-  - prisma
   - esbuild
   - sharp

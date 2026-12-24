@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import { specToYaml } from "@roboforge/spec";
+import { oneLine, specToYaml } from "@roboforge/spec";
 import { summarizeIR, type RobotIR } from "@roboforge/ir";
 import type { GeneratedFile, GenerationContext, TargetGenerator } from "../../types";
 import { hex2 } from "../../util/text";
@@ -159,7 +159,7 @@ function emitBehaviorDoc(ir: RobotIR): string {
   lines.push("## Graph", "", "```mermaid", "flowchart TD");
   const nm = (id: string) => ir.hardware.byId.get(id)?.instance.name ?? id;
   for (const n of b.nodes) {
-    const title = (n.label ?? n.kind).replace(/"/g, "'");
+    const title = (oneLine(n.label ?? "") || n.kind).replace(/"/g, "'");
     let detail = "";
     if (n.kind === "sensor.read") detail = `${nm(n.params.componentId)}.${n.params.channel} → ${n.params.variable}`;
     if (n.kind === "delay") detail = `${n.params.ms} ms`;
@@ -254,6 +254,8 @@ Tests: \`colcon test --packages-select ${r}_control\` (plain pytest, no ROS need
 | generated | Rewritten on every generation. Change the spec instead, or *take ownership* in RoboForge. |
 | mixed | Generated, but code between \`ROBOFORGE:USER-BEGIN <id>\` and \`ROBOFORGE:USER-END <id>\` is yours and is preserved. |
 | user | Created once, never overwritten (e.g. \`firmware/test/test_custom/\`). |
+
+If a user region disappears (say you delete its *Call Function* node), its code moves to \`recovered/\`.
 
 The per-file ownership is recorded in \`.roboforge/manifest.json\`.
 `;

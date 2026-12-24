@@ -2,7 +2,7 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { analyzeProject } from "@roboforge/codegen";
+import { analyzeProject, generateProject, mergeGeneration, type ExistingFile } from "@roboforge/codegen";
 import { exportZip } from "@roboforge/codegen/export";
 import type { BuildStep } from "@roboforge/db";
 import type { Catalog, RobotSpec } from "@roboforge/spec";
@@ -66,6 +66,15 @@ cd /tmp/fw
 pio run
 `;
 
+/**
+ * The codebase for exactly the revision being built: stored files keep the engineer's code, but
+ * generated ones may already belong to a newer revision if the design changed while queued.
+ */
+export function filesForRevision(spec: RobotSpec, catalog: Catalog, stored: ExistingFile[]): ExistingFile[] {
+  const generated = generateProject(spec, catalog, { force: true }).files;
+  return mergeGeneration(generated, stored).files;
+}
+
 function safeJoin(root: string, rel: string): string {
   const p = resolve(root, rel);
   if (!p.startsWith(root + sep)) throw new Error(`Refusing to write outside the workspace: ${rel}`);
@@ -109,24 +118,24 @@ export async function runBuild(input: BuildInput, deps: BuildDeps, r: BuildRepor
     const runStep = async (step: string, image: string, script: string, applies: boolean, why: string, network: "none" | "bridge" = "none") => {
       if (!applies) {
         await r.step(step, "skipped", why);
-        return true;
+        return "skipped" as const;
       }
       const reason = deps.sandbox.unavailableReason(image);
       if (reason) {
         // Never fall back to running untrusted code on the host.
         await r.step(step, "skipped", reason);
         r.log(`${step}: skipped — ${reason}`, "system");
-        return true;
+        return "skipped" as const;
       }
       await r.step(step, "running");
       r.log(`$ [sandbox ${image}, network=${network}] ${step}`, "system");
       const res = await deps.sandbox.run({ image, workspace: ws!, script, timeoutMs: deps.timeoutMs, network, onLine: (l, s) => r.log(l, s) });
       if (res.timedOut) {
         await r.step(step, "failed", `timed out after ${Math.round(deps.timeoutMs / 1000)} s`);
-        return false;
+        return "failed" as const;
       }
       await r.step(step, res.exitCode === 0 ? "passed" : "failed", res.exitCode === 0 ? undefined : `exit code ${res.exitCode}`);
-      return res.exitCode === 0;
+      return res.exitCode === 0 ? ("passed" as const) : ("failed" as const);
     };
 
     const controlPkg = `ros2_ws/src/${input.spec.robot.name}_control`;
@@ -134,11 +143,14 @@ export async function runBuild(input: BuildInput, deps: BuildDeps, r: BuildRepor
     const okRos = await runStep("ros2: behavior tests", deps.nativeImage, pytestScript(controlPkg), has(`${controlPkg}/test/`), "ROS 2 target disabled");
     const okPio = await runStep("firmware: cross-compile", deps.pioImage, PIO_SCRIPT, has("firmware/platformio.ini"), "no firmware target", deps.pioNetwork);
 
+    const ran = [okNative, okRos, okPio].some((x) => x !== "skipped");
+    if (!ran) r.log("No tests ran: every sandboxed step was skipped, so this build only checks the design.", "system");
+
     await r.step("package", "running");
     const artifact = await exportZip(input.spec.robot.name, input.files);
     await r.step("package", "passed", `${(artifact.byteLength / 1024).toFixed(1)} KiB`);
 
-    const ok = okNative && okRos && okPio;
+    const ok = [okNative, okRos, okPio].every((x) => x !== "failed");
     return ok ? { ok, artifact } : { ok, artifact, error: "One or more test/compile steps failed." };
   } catch (e) {
     return fail("package", `internal error: ${(e as Error).message}`);

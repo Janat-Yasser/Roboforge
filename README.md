@@ -144,7 +144,7 @@ The whole path is tested through the real interface by `e2e/v1-flow.mjs`.
    are ray-cast from their mount pose, bumpers close on contact, the e-stop is a button. Drag boxes into
    its path, change the arena, run at 1–4×, and watch variables, motor commands and active nodes live
    (covered by `packages/ir/test/sim.test.ts`).
-7. **Generate** → inspect in Monaco (generated files read-only, `ROBOFORGE:USER` regions preserved,
+7. **Generate** → inspect in Monaco (generated files read-only, `ROBOFORGE:USER` regions preserved, orphaned user code moved to `recovered/`,
    *take ownership* to eject a file). Project-wide search, build errors as editor markers.
 8. **Build** → a worker validates, materializes and runs the generated firmware unit tests and ROS 2
    behavior tests inside a network-less, read-only, unprivileged container; artifacts are downloadable.
@@ -172,8 +172,9 @@ Every change is a numbered revision, with history and restore. The AI assistant 
 <br>
 
 ```bash
-pnpm test        # 48 unit/integration tests: commands, IR, simulator, validation rules, code generation,
-                 # merge/ownership, assistant tool loop, build pipeline.
+pnpm test        # unit/integration tests: commands, IR, simulator, validation rules, code generation,
+                 # merge/ownership, assistant tool loop, build pipeline, and
+                 # random behavior graphs run through simulator, C++ and Python to prove they agree.
                  # When g++ (and Unity via UNITY_SRC) / pytest are present, generated firmware is
                  # compiled with -Wall -Wextra -Werror and its tests run; generated Python tests run too.
 pnpm typecheck
@@ -212,7 +213,7 @@ The static demo is built by `apps/web/scripts/build-static.mjs`. The pictures on
 
 - Passwords: scrypt. Sessions: random tokens, stored hashed, httpOnly cookies.
 - Every project, file and build route is scoped to the signed-in user.
-- Rate limits (in-memory, per instance): sign-in 10 / 15 min per IP and 5 per email, sign-up 5 / hour per IP, AI assistant 30 / hour per user (`ASSISTANT_HOURLY_LIMIT`).
+- Rate limits (in-memory, per instance): sign-in 10 / 15 min per IP and 5 failures per email, sign-up 5 / hour per IP, AI assistant 30 / hour per user (`ASSISTANT_HOURLY_LIMIT`), builds 60 / hour per user (`BUILD_HOURLY_LIMIT`). Behind more than one reverse proxy, set `TRUSTED_PROXY_HOPS`.
 - Builds run in a container with no network, a read-only root, all capabilities dropped, a non-root user, and CPU, memory, PID and time limits.
 
 </details>

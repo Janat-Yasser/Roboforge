@@ -20,6 +20,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useTheme } from "next-themes";
 import { newId, type BehaviorNodeKind, type Severity } from "@roboforge/spec";
+import { keepMeasured } from "@/lib/flow";
 import { useAnalysis, useProject } from "@/lib/store";
 import { BehaviorNodeView, type BehaviorFlowNode } from "./behavior-node";
 import { newNodeCommands, summarize } from "./node-meta";
@@ -68,7 +69,7 @@ function Inner() {
 
   const [nodes, setNodes] = useState(derived.nodes);
   const [edges, setEdges] = useState(derived.edges);
-  useEffect(() => setNodes(derived.nodes), [derived.nodes]);
+  useEffect(() => setNodes((current) => keepMeasured(derived.nodes, current)), [derived.nodes]);
   useEffect(() => setEdges(derived.edges), [derived.edges]);
 
   const onConnect = useCallback(

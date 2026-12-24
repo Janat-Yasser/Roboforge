@@ -44,7 +44,21 @@ interface ProjectStore {
   setGeneratedRevision(rev: number): void;
 }
 
+/** Command batches are sent one after another. This promise never rejects, so one failure cannot block later saves. */
 let queue: Promise<unknown> = Promise.resolve();
+let loadTicket = 0;
+
+/** Retries while the server cannot be reached (about 25 s), so a brief connection drop loses no edits. */
+async function retryOffline<T>(request: () => Promise<T>): Promise<T> {
+  for (let wait = 1000; ; wait *= 2) {
+    try {
+      return await request();
+    } catch (e) {
+      if (e instanceof ApiClientError || wait > 16_000) throw e;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+    }
+  }
+}
 
 export const DEMO_ID = "demo";
 
@@ -60,6 +74,7 @@ export const useProject = create<ProjectStore>((set, get) => ({
   loadError: null,
 
   loadDemo() {
+    loadTicket++;
     const spec = demoSpec();
     set((s) => ({
       mode: "demo",
@@ -74,8 +89,11 @@ export const useProject = create<ProjectStore>((set, get) => ({
   },
 
   async load(projectId) {
+    const ticket = ++loadTicket;
     set({ mode: "project", project: null, spec: null, selection: null, loadError: null });
     try {
+      // Edits to this or the previous project may still be on their way to the server.
+      await queue;
       const [{ project, spec }, lib] = await Promise.all([
         api<{ project: ProjectMeta; spec: RobotSpec }>(`/api/projects/${projectId}`),
         api<{ components: ComponentDefinition[] }>(`/api/components`),
@@ -83,9 +101,10 @@ export const useProject = create<ProjectStore>((set, get) => ({
       const refs = spec.components.map((c) => `${c.ref.catalogId}@${c.ref.version}`).join(",");
       const pinned = refs ? await api<{ components: ComponentDefinition[] }>(`/api/components?refs=${encodeURIComponent(refs)}`) : { components: [] };
       const catalog = new MapCatalog([...lib.components, ...pinned.components]);
+      if (ticket !== loadTicket) return; // another project was opened meanwhile
       set((s) => ({ project, spec, revision: project.revision, catalog, catalogVersion: s.catalogVersion + 1 }));
     } catch (e) {
-      set({ loadError: (e as Error).message });
+      if (ticket === loadTicket) set({ loadError: (e as Error).message });
     }
   },
 
@@ -93,6 +112,7 @@ export const useProject = create<ProjectStore>((set, get) => ({
     const p = get().project;
     if (!p || get().mode === "demo") return;
     const { project, spec } = await api<{ project: ProjectMeta; spec: RobotSpec }>(`/api/projects/${p.id}`);
+    if (get().project?.id !== p.id) return;
     set({ project, spec, revision: project.revision });
   },
 
@@ -123,13 +143,15 @@ export const useProject = create<ProjectStore>((set, get) => ({
       return true;
     }
     set((s) => ({ spec: next, pending: s.pending + 1 }));
+    const baseRevision = get().revision + get().pending - 1;
+    const isOpen = () => get().project?.id === project.id;
     queue = queue.then(async () => {
       try {
-        const res = await api<{ revision: number; spec: RobotSpec }>(`/api/projects/${project.id}/commands`, {
+        const res = await retryOffline(() => api<{ revision: number; spec: RobotSpec }>(`/api/projects/${project.id}/commands`, {
           method: "POST",
-          json: { baseRevision: get().revision, commands, message },
-        });
-        set((s) => ({
+          json: { baseRevision: isOpen() ? get().revision : baseRevision, commands, message },
+        }));
+        if (isOpen()) set((s) => ({
           revision: res.revision,
           project: s.project ? { ...s.project, revision: res.revision, name: res.spec.robot.displayName } : s.project,
           // Adopt the authoritative spec once no other local batches are in flight.
@@ -137,8 +159,9 @@ export const useProject = create<ProjectStore>((set, get) => ({
         }));
       } catch (e) {
         if (e instanceof ApiClientError && e.status === 409) toast.error("The project was changed elsewhere — reloaded the latest revision.");
-        else toast.error(`Change rejected: ${(e as Error).message}`);
-        await get().reload();
+        else if (e instanceof ApiClientError) toast.error(`Change rejected: ${e.message}`);
+        else toast.error("Could not reach the server, so your last change was not saved.");
+        if (isOpen()) await get().reload().catch(() => {});
       } finally {
         set((s) => ({ pending: s.pending - 1 }));
       }

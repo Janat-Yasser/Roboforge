@@ -52,24 +52,23 @@ export class CodeWriter {
   }
 }
 
-export const pascal = (s: string) =>
-  s
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((p) => p[0]!.toUpperCase() + p.slice(1))
-    .join("");
-
 export const upper = (s: string) => s.replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
 
 /** Formats a number as a C++ float literal. */
 export const cppFloat = (n: number) => {
-  const s = Number.isInteger(n) ? `${n}.0` : String(n);
-  return `${s}f`;
+  return `${pyFloat(n)}f`;
 };
 
-export const pyFloat = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
+/** Formats a number as a Python float literal (large integers print as 1e+21, which needs no ".0"). */
+export const pyFloat = (n: number) => {
+  const s = String(n);
+  return /[.e]/.test(s) ? s : `${s}.0`;
+};
 
-export const cppString = (s: string) => JSON.stringify(s);
+/** C++ string literal. Control characters JSON would write as \u00XX (invalid in C++) are dropped. */
+export const cppString = (s: string) => JSON.stringify(s.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ""));
+
+export const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export const hex2 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
 

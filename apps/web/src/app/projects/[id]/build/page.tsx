@@ -36,7 +36,7 @@ export default function BuildPage() {
   }, [projectId]);
 
   useEffect(() => {
-    refresh();
+    refresh().catch((e) => toast.error((e as Error).message));
   }, [refresh]);
 
   useEffect(() => {
@@ -44,15 +44,30 @@ export default function BuildPage() {
     setLog([]);
     setLive(builds.find((b) => b.id === selected) ?? null);
     const es = new EventSource(`/api/builds/${selected}/logs`);
-    es.addEventListener("log", (e) => setLog((l) => [...l, JSON.parse((e as MessageEvent).data)]));
+    // Lines arrive in bursts: render each burst once instead of once per line.
+    let burst: { id: number; stream: string; line: string }[] = [];
+    let frame = 0;
+    const show = () => {
+      frame = 0;
+      const lines = burst;
+      burst = [];
+      setLog((l) => [...l, ...lines]);
+    };
+    es.addEventListener("log", (e) => {
+      burst.push(JSON.parse((e as MessageEvent).data));
+      frame ||= requestAnimationFrame(show);
+    });
     es.addEventListener("build", (e) => {
       const d = JSON.parse((e as MessageEvent).data);
       setLive((b) => (b ? { ...b, ...d } : b));
       setBuilds((bs) => bs.map((b) => (b.id === selected ? { ...b, ...d } : b)));
     });
     es.addEventListener("end", () => es.close());
-    es.onerror = () => es.close();
-    return () => es.close();
+    // On a dropped connection EventSource reconnects by itself and resumes after the last line.
+    return () => {
+      es.close();
+      cancelAnimationFrame(frame);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
@@ -72,6 +87,14 @@ export default function BuildPage() {
       toast.error((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function cancel(id: string) {
+    try {
+      await api(`/api/builds/${id}/cancel`, { method: "POST" });
+    } catch (e) {
+      toast.error((e as Error).message);
     }
   }
 
@@ -109,6 +132,7 @@ export default function BuildPage() {
                   <span className={clsx("text-[12px]", s.status === "skipped" && "text-faint")}>{s.name}</span>
                 </div>
               ))}
+              {b.status === "queued" && <button className="btn ml-auto" onClick={() => cancel(b.id)}>Cancel build</button>}
               {b.artifactKey && (
                 <a className="btn ml-auto" href={`/api/builds/${b.id}/artifact`}><Download className="size-3.5" /> Artifacts</a>
               )}

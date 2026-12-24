@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import "server-only";
+import { builtinCatalog } from "@roboforge/catalog";
 import { MapCatalog, type ComponentDefinition } from "@roboforge/spec";
 import { componentVersions, getDb } from "@roboforge/db";
 
@@ -13,6 +14,8 @@ const TTL_MS = 30_000;
 export async function getCatalog(): Promise<MapCatalog> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.catalog;
   const rows = await getDb().select({ definition: componentVersions.definition }).from(componentVersions);
+  // Migrated but not seeded yet: serve the built-in library instead of an empty one.
+  if (!rows.length) return builtinCatalog();
   const catalog = new MapCatalog(rows.map((r) => r.definition as ComponentDefinition));
   cache = { at: Date.now(), catalog };
   return catalog;

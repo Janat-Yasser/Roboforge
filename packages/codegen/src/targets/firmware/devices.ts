@@ -22,9 +22,13 @@ export interface FirmwarePlan {
   platform: ControllerPlatform;
   controller: ResolvedComponent;
   devices: FirmwareDevice[];
+  /** The same devices in the order begin() must be called. */
+  initOrder: FirmwareDevice[];
   i2c: { id: string; wire: string; sdaMacro: string; sclMacro: string; sda: string; scl: string }[];
   can: { id: string; txMacro: string; rxMacro: string; tx: string; rx: string; bitrate: number } | undefined;
   enablePins: { macro: string; codeRef: string; label: string }[];
+  /** XSHUT macros held LOW before any I2C traffic, so the sensors can be woken one at a time. */
+  shutdownPins: string[];
   diagnostics: Diagnostic[];
 }
 
@@ -42,6 +46,9 @@ const boolCfg = (rc: ResolvedComponent, key: string, fallback: boolean): boolean
 };
 
 const pin = (p: ControllerPinRef | undefined) => p?.codeRef ?? "0 /* UNWIRED */";
+
+/** Power-on I2C address of every VL53L0X. */
+const TOF_BOOT_ADDRESS = 0x29;
 
 export const FIRMWARE_PLATFORMS: ControllerPlatform[] = ["esp32", "avr", "stm32"];
 
@@ -161,6 +168,7 @@ export function planFirmware(ir: RobotIR): FirmwarePlan | undefined {
     const i = busIndex.get(busId) ?? 0;
     return i === 0 ? "Wire" : platform === "esp32" && i === 1 ? "Wire1" : `rfWire${i}`;
   };
+  const shutdownPins: string[] = [];
   for (const sb of hw.sensors) {
     const rc = hw.byId.get(sb.sensorId)!;
     const drv = FIRMWARE_DRIVERS[rc.def.driver ?? ""];
@@ -174,14 +182,16 @@ export function planFirmware(ir: RobotIR): FirmwarePlan | undefined {
     switch (drv.key) {
       case "vl53l0x":
         if (!sb.i2c) continue;
+        if (sb.pins["XSHUT"]) shutdownPins.push(`RF_${S}_XSHUT`);
         devices.push({
           ...base,
           macros: [
-            [`RF_${S}_I2C_ADDRESS`, hex2(sb.i2c.address ?? 0x29), `on ${sb.i2c.bus}`],
+            [`RF_${S}_I2C_ADDRESS`, hex2(sb.i2c.address ?? TOF_BOOT_ADDRESS), `on ${sb.i2c.bus}`],
             [`RF_${S}_TIMING_BUDGET_MS`, String(numCfg(rc, "timingBudgetMs", 33))],
             [`RF_${S}_MAX_RANGE_M`, cppFloat(range?.[1] ?? 2)],
+            ...(sb.pins["XSHUT"] ? ([[`RF_${S}_XSHUT`, pin(sb.pins["XSHUT"])]] as [string, string][]) : []),
           ],
-          ctorArgs: [wireFor(sb.i2c.bus), `RF_${S}_I2C_ADDRESS`, `RF_${S}_TIMING_BUDGET_MS`, `RF_${S}_MAX_RANGE_M`],
+          ctorArgs: [wireFor(sb.i2c.bus), `RF_${S}_I2C_ADDRESS`, `RF_${S}_TIMING_BUDGET_MS`, `RF_${S}_MAX_RANGE_M`, ...(sb.pins["XSHUT"] ? [`RF_${S}_XSHUT`] : [])],
         });
         break;
       case "mpu6050":
@@ -226,6 +236,15 @@ export function planFirmware(ir: RobotIR): FirmwarePlan | undefined {
     }
   }
 
+  // Wake order for ToF sensors: whoever moves away from the shared boot address goes first.
+  const tofRank = (d: FirmwareDevice) => {
+    const b = hw.sensors.find((s) => s.sensorId === d.rc.instance.id)!;
+    return (b.pins["XSHUT"] ? 1 : 0) + (b.i2c?.address === TOF_BOOT_ADDRESS ? 2 : 0);
+  };
+  const tofs = devices.filter((d) => d.driver.key === "vl53l0x").sort((a, b) => tofRank(a) - tofRank(b));
+  const initOrder = devices.map((d) => (d.driver.key === "vl53l0x" ? tofs.shift()! : d));
+  diagnostics.push(...tofAddressing(ir, initOrder), ...avrServoTimers(ir, devices));
+
   const i2c = hw.i2cBuses
     .filter((b) => b.sda && b.scl)
     .map((b) => ({ id: b.id, wire: wireFor(b.id), sdaMacro: `RF_${upper(b.id)}_SDA`, sclMacro: `RF_${upper(b.id)}_SCL`, sda: b.sda!.codeRef, scl: b.scl!.codeRef }));
@@ -251,5 +270,51 @@ export function planFirmware(ir: RobotIR): FirmwarePlan | undefined {
     }
   }
 
-  return { platform, controller, devices, i2c, can, enablePins, diagnostics };
+  return { platform, controller, devices, initOrder, i2c, can, enablePins, shutdownPins, diagnostics };
+}
+
+/** Every VL53L0X powers up at 0x29 and is re-addressed over I2C, so only one may be awake at that address. */
+function tofAddressing(ir: RobotIR, devices: FirmwareDevice[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const bus of ir.hardware.i2cBuses) {
+    const tofs = devices
+      .filter((d) => d.driver.key === "vl53l0x" && bus.devices.some((x) => x.componentId === d.rc.instance.id))
+      .map((d) => ({ id: d.rc.instance.id, name: d.name, address: bus.devices.find((x) => x.componentId === d.rc.instance.id)!.address, gated: !!ir.hardware.sensors.find((s) => s.sensorId === d.rc.instance.id)!.pins["XSHUT"] }));
+    if (tofs.length < 2) continue;
+    const ungated = tofs.filter((t) => !t.gated);
+    if (ungated.length === 0 || (ungated.length === 1 && ungated[0]!.address !== TOF_BOOT_ADDRESS)) continue;
+    out.push({
+      severity: "error",
+      category: "communication",
+      code: "TOF_XSHUT_REQUIRED",
+      message: `${tofs.map((t) => t.name).join(" and ")} share ${bus.id} and all start at address 0x29. Firmware can only separate them through XSHUT, which is not wired on ${ungated.map((t) => t.name).join(" and ")}.`,
+      componentIds: ungated.map((t) => t.id),
+      hint: "Wire XSHUT of each sensor to a free controller pin (Auto-wire does this).",
+      source: "target:firmware",
+    });
+  }
+  return out;
+}
+
+/** The AVR Servo library takes over a hardware timer, which kills analogWrite() on that timer's pins. */
+function avrServoTimers(ir: RobotIR, devices: FirmwareDevice[]): Diagnostic[] {
+  const ctrl = ir.hardware.controller!.def;
+  if (ctrl.controller?.platform !== "avr" || !devices.some((d) => d.hal === "servo")) return [];
+  const [timer, pins] = ctrl.controller.platformio?.board.startsWith("mega") ? ["Timer5", ["D44", "D45", "D46"]] : ["Timer1", ["D9", "D10"]];
+  return ir.hardware.motors.flatMap((m): Diagnostic[] =>
+    m.kind === "hbridge" && m.pwm && pins.includes(m.pwm.pin)
+      ? [
+          {
+            severity: "error",
+            category: "pin-assignment",
+            code: "SERVO_TIMER_CONFLICT",
+            message: `${ir.hardware.byId.get(m.motorId)!.instance.name} uses PWM on ${m.pwm.pin}, but the Servo library takes over ${timer}, so PWM on ${pins.join(", ")} stops working.`,
+            componentIds: [m.motorId, m.driverId],
+            pins: [`${ir.hardware.controller!.instance.id}:${m.pwm.pin}`],
+            hint: "Move the motor PWM to another PWM pin.",
+            source: "target:firmware",
+          },
+        ]
+      : [],
+  );
 }

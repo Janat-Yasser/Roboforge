@@ -10,6 +10,24 @@ const RESERVED = new Set([
   "inline", "goto", "sizeof", "typedef", "using", "asm", "def", "lambda", "pass", "import", "from", "as", "global",
   "nonlocal", "with", "yield", "assert", "del", "in", "is", "none", "self", "robot", "hw", "behavior", "setup", "loop",
   "main", "serial", "wire", "millis", "delay",
+  // C++ (including alternative operator spellings)
+  "alignas", "alignof", "and_eq", "bitand", "bitor", "compl", "concept", "const_cast", "consteval", "constexpr", "constinit",
+  "co_await", "co_return", "co_yield", "decltype", "dynamic_cast", "explicit", "export", "mutable", "noexcept", "not_eq",
+  "nullptr", "or_eq", "reinterpret_cast", "requires", "static_assert", "static_cast", "thread_local", "typeid", "wchar_t",
+  "xor", "xor_eq",
+  // Python
+  "async", "await", "elif", "except", "finally", "raise",
+]);
+
+/** Fields every generated Robot struct already has. */
+const ROBOT_FIELDS = new Set(["outputs", "log"]);
+
+/** NONE is the runtime's own "no state yet"; the rest are Arduino macros that would rewrite the State enum. */
+const RESERVED_STATES = new Set([
+  "NONE", "HIGH", "LOW", "INPUT", "OUTPUT", "INPUT_PULLUP", "INPUT_PULLDOWN", "OUTPUT_OPEN_DRAIN", "ANALOG", "PULLUP", "PULLDOWN",
+  "OPEN_DRAIN", "RISING", "FALLING", "CHANGE", "ONLOW", "ONHIGH", "DEFAULT", "EXTERNAL", "INTERNAL", "INTERNAL1V1", "INTERNAL2V56",
+  "DISABLED", "LSBFIRST", "MSBFIRST", "SERIAL", "DISPLAY", "PI", "HALF_PI", "TWO_PI", "EULER", "DEC", "HEX", "OCT", "BIN",
+  "F", "B0", "B1", "NULL", "EOF", "ARDUINO", "ESP32", "ESP_PLATFORM", "AVR",
 ]);
 
 export const configurationRules = [
@@ -59,13 +77,25 @@ export const configurationRules = [
     evaluate: ({ ir }) => {
       const out: RuleFinding[] = [];
       for (const c of ir.spec.components) {
-        if (RESERVED.has(c.name)) out.push({ code: "RESERVED_IDENTIFIER", message: `Component name '${c.name}' is reserved in generated code. Rename it.`, componentIds: [c.id] });
+        if (RESERVED.has(c.name) || ROBOT_FIELDS.has(c.name)) out.push({ code: "RESERVED_IDENTIFIER", message: `Component name '${c.name}' is reserved in generated code. Rename it.`, componentIds: [c.id] });
       }
       for (const v of ir.spec.behavior.variables) {
         if (RESERVED.has(v.name)) out.push({ code: "RESERVED_IDENTIFIER", message: `Variable name '${v.name}' is reserved in generated code.` });
         if (ir.spec.components.some((c) => c.name === v.name)) out.push({ code: "NAME_COLLISION", message: `Variable '${v.name}' has the same name as a component.` });
       }
-      if (RESERVED.has(ir.spec.robot.name)) out.push({ code: "RESERVED_IDENTIFIER", message: `Robot name '${ir.spec.robot.name}' is reserved.` });
+      for (const s of ir.spec.behavior.states) {
+        if (RESERVED_STATES.has(s)) out.push({ code: "RESERVED_IDENTIFIER", message: `State name '${s}' is reserved in generated code. Rename it (for example ${s}_STATE).` });
+      }
+      for (const n of ir.spec.behavior.nodes) {
+        if (n.kind === "function" && RESERVED.has(n.params.name)) {
+          out.push({ code: "RESERVED_IDENTIFIER", message: `Function name '${n.params.name}' is reserved in generated code. Rename it.`, nodeIds: [n.id] });
+        }
+      }
+      const robot = ir.spec.robot.name;
+      if (RESERVED.has(robot)) out.push({ code: "RESERVED_IDENTIFIER", message: `Robot name '${robot}' is reserved.` });
+      if (ir.spec.targets.ros2.enabled && !/^[a-z]/.test(robot)) {
+        out.push({ code: "ROS_PACKAGE_NAME", message: `Robot name '${robot}' must start with a letter: it names the ROS 2 packages, and colcon rejects a leading underscore.` });
+      }
       return out;
     },
   }),
@@ -93,6 +123,9 @@ export const configurationRules = [
         for (const id of [...drive.leftMotors, ...drive.rightMotors]) {
           const rc = ir.hardware.byId.get(id);
           if (!rc?.def.motor) out.push({ severity: "error", code: "DRIVE_NOT_A_MOTOR", message: `Drive configuration references '${rc?.instance.name ?? id}', which is not a motor.` });
+        }
+        for (const id of drive.leftMotors.filter((m) => drive.rightMotors.includes(m))) {
+          out.push({ severity: "error", code: "DRIVE_MOTOR_BOTH_SIDES", message: `'${ir.hardware.byId.get(id)?.instance.name ?? id}' is set as both a left and a right motor.`, componentIds: [id] });
         }
       } else if (t.ros2.enabled && ir.hardware.components.filter((c) => c.def.motor).length >= 2) {
         out.push({ severity: "info", code: "DRIVE_UNDEFINED", message: "Define left/right motors on the Robot page to generate /cmd_vel handling and wheel joints." });

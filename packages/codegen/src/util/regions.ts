@@ -44,9 +44,24 @@ export function parseRegions(text: string): Region[] {
   return regions;
 }
 
-/** Replaces region bodies in `template` with bodies from `previous` (by id). */
-export function transplantRegions(template: string, previous: string): { content: string; orphaned: string[] } {
-  const prev = new Map(parseRegions(previous).map((r) => [r.id, r.body]));
+/** Editors on Windows can save CRLF; markers and generated text always use LF. */
+export const toLf = (text: string) => text.replace(/\r\n?/g, "\n");
+
+/** True if a region holds code an engineer wrote, rather than nothing or an untouched stub. */
+export function hasUserCode(body: string): boolean {
+  return !["", "(void)robot; return true;", "return True"].includes(body.replace(/\s+/g, " ").trim());
+}
+
+/**
+ * Replaces region bodies in `template` with bodies from `previous` (by id). Regions with user code
+ * that the template no longer contains are returned as `orphaned`, so the caller can keep them.
+ */
+export function transplantRegions(template: string, previous: string): { content: string; orphaned: { id: string; body: string }[] } {
+  const regions = parseRegions(toLf(previous));
+  if (!regions.length && parseRegions(template).length) {
+    throw new RegionParseError("All ROBOFORGE:USER markers are gone, so user code cannot be told apart from generated code.");
+  }
+  const prev = new Map(regions.map((r) => [r.id, r.body]));
   const used = new Set<string>();
   const out: string[] = [];
   let skipping: string | null = null;
@@ -70,7 +85,7 @@ export function transplantRegions(template: string, previous: string): { content
     }
     if (!skipping) out.push(line);
   }
-  const orphaned = [...prev.keys()].filter((k) => !used.has(k) && prev.get(k)!.trim().length > 0);
+  const orphaned = [...prev].filter(([id, body]) => !used.has(id) && hasUserCode(body)).map(([id, body]) => ({ id, body }));
   return { content: out.join("\n"), orphaned };
 }
 

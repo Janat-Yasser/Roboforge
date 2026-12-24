@@ -8,7 +8,7 @@
  * reviews and applies — important engineering decisions stay visible.
  */
 import { z } from "zod";
-import { applyCommands, BehaviorNode, BehaviorEdge, BehaviorVariable, CommandError, newId, type Catalog, type Command, type ComponentDefinition, type RobotSpec } from "@roboforge/spec";
+import { applyCommands, BehaviorNode, BehaviorEdge, BehaviorVariable, CommandError, hasInput, newId, outputPorts, type Catalog, type Command, type ComponentDefinition, type RobotSpec } from "@roboforge/spec";
 import { planAutoWire, summarizeIR } from "@roboforge/ir";
 import { analyzeProject } from "@roboforge/codegen";
 
@@ -48,6 +48,9 @@ export interface LlmClient {
   createMessage(req: LlmRequest): Promise<LlmResponse>;
 }
 
+/** The model could not be reached or refused the request (as opposed to a bug on our side). */
+export class LlmError extends Error {}
+
 /** Messages API client over fetch (no SDK dependency). */
 export class AnthropicClient implements LlmClient {
   constructor(
@@ -61,8 +64,11 @@ export class AnthropicClient implements LlmClient {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": this.apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({ model: this.model, ...req }),
+      signal: AbortSignal.timeout(120_000),
+    }).catch((e) => {
+      throw new LlmError(`LLM request failed: ${(e as Error).message}`);
     });
-    if (!res.ok) throw new Error(`LLM request failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+    if (!res.ok) throw new LlmError(`LLM request failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
     const json = (await res.json()) as LlmResponse;
     return { content: json.content, stop_reason: json.stop_reason };
   }
@@ -79,6 +85,8 @@ interface Draft {
 }
 
 const byName = (d: Draft, name: string) => d.spec.components.find((c) => c.name === name || c.id === name);
+
+const pinPath = (d: Draft, p: { componentId: string; pin: string }) => `${d.spec.components.find((c) => c.id === p.componentId)?.name ?? p.componentId}.${p.pin}`;
 
 function apply(d: Draft, cmds: Command[]): void {
   d.spec = applyCommands(d.spec, cmds, { catalog: d.catalog });
@@ -107,6 +115,7 @@ export const TOOLS: Tool[] = [
       robot: d.spec.robot,
       components: d.spec.components.map((c) => ({ id: c.id, name: c.name, part: c.ref.catalogId, config: c.config })),
       controller: s.controller,
+      connections: d.spec.connections.map((w) => ({ id: w.id, from: pinPath(d, w.from), to: pinPath(d, w.to) })),
       pins: s.pinAssignments.map((p) => `${p.pin}: ${p.fn ?? "?"} → ${p.devices.map((x) => `${x.component}.${x.pin}`).join(", ")}`),
       i2c: s.i2cBuses,
       power: s.power.map((p) => ({ net: p.net, voltage: p.voltage, typicalMa: p.loadTypicalMa })),
@@ -184,7 +193,7 @@ export const TOOLS: Tool[] = [
   }),
   tool(
     "edit_behavior",
-    "Add/replace behavior graph elements. Node kinds: event.start, event.timer{periodMs}, event.state_enter{state}, event.estop{componentId}, sensor.read{componentId,channel,variable}, motor.set{commands:[{componentId,speed}]}, motor.stop{componentIds}, servo.set{componentId,angleDeg}, delay{ms}, condition{left,op,right} (operands {kind:'var',name}|{kind:'const',value}; ports true/false), sequence{steps}, parallel{branches}, variable.set{variable,op,value}, state.set{state}, function{name}, log{message}. Ports: next (most), error (sensor.read/function), step_N/branch_N/done. componentId must be the component ID.",
+    "Add behavior graph elements, or replace a node by reusing its id (its transitions are kept). Node kinds: event.start, event.timer{periodMs}, event.state_enter{state}, event.estop{componentId}, sensor.read{componentId,channel,variable}, motor.set{commands:[{componentId,speed}]}, motor.stop{componentIds}, servo.set{componentId,angleDeg}, delay{ms}, condition{left,op,right} (operands {kind:'var',name}|{kind:'const',value}; ports true/false), sequence{steps}, parallel{branches}, variable.set{variable,op,value}, state.set{state}, function{name}, log{message}. Ports: next (most), error (sensor.read/function), step_N/branch_N/done. componentId must be the component ID.",
     z.object({
       variables: z.array(BehaviorVariable).default([]),
       states: z.array(z.string()).optional(),
@@ -198,10 +207,29 @@ export const TOOLS: Tool[] = [
       if (i.states) cmds.push({ type: "behavior.states.set", states: i.states });
       for (const v of i.variables) cmds.push({ type: "behavior.variable.upsert", variable: v });
       for (const id of i.removeNodeIds) cmds.push({ type: "behavior.node.remove", nodeId: id });
+      const current = d.spec.behavior;
+      const replaced = new Map<string, BehaviorNode>();
       for (const raw of i.nodes) {
         const n = BehaviorNode.parse({ position: { x: 0, y: 0 }, ...(raw as object) });
-        if (d.spec.behavior.nodes.some((x) => x.id === n.id)) cmds.push({ type: "behavior.node.remove", nodeId: n.id });
+        const old = i.removeNodeIds.includes(n.id) ? undefined : current.nodes.find((x) => x.id === n.id);
+        if (old?.kind === n.kind) {
+          const position = (raw as { position?: unknown }).position ? n.position : old.position;
+          cmds.push({ type: "behavior.node.update", nodeId: n.id, patch: { ...(n.label !== undefined ? { label: n.label } : {}), position, params: n.params } });
+          continue;
+        }
+        if (old) {
+          cmds.push({ type: "behavior.node.remove", nodeId: n.id });
+          replaced.set(n.id, n);
+        }
         cmds.push({ type: "behavior.node.add", node: n });
+      }
+      // Removing a node drops its transitions: restore the ones that still fit the new kind.
+      for (const e of current.edges) {
+        if (!replaced.has(e.source) && !replaced.has(e.target)) continue;
+        if (i.removeNodeIds.includes(e.source) || i.removeNodeIds.includes(e.target)) continue;
+        const source = replaced.get(e.source) ?? current.nodes.find((x) => x.id === e.source)!;
+        const target = replaced.get(e.target) ?? current.nodes.find((x) => x.id === e.target)!;
+        if (outputPorts(source).includes(e.sourcePort) && hasInput(target)) cmds.push({ type: "behavior.edge.add", edge: e });
       }
       for (const e of i.edges) cmds.push({ type: "behavior.edge.add", edge: BehaviorEdge.parse({ id: newId("e"), ...e }) });
       apply(d, cmds);

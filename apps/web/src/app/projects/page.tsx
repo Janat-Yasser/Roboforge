@@ -72,13 +72,22 @@ export default function ProjectsPage() {
 
   async function remove(p: ProjectSummary) {
     if (!confirm(`Delete project "${p.name}" and all its revisions, files and builds?`)) return;
-    await api(`/api/projects/${p.id}`, { method: "DELETE" });
-    toast.ok("Project deleted");
-    refresh();
+    try {
+      await api(`/api/projects/${p.id}`, { method: "DELETE" });
+      toast.ok("Project deleted");
+      await refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   async function logout() {
-    await api("/api/auth/logout", { method: "POST" });
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch (e) {
+      toast.error((e as Error).message);
+      return;
+    }
     router.push("/");
     router.refresh();
   }
@@ -179,7 +188,7 @@ export default function ProjectsPage() {
                   <p className="mt-1 line-clamp-2 min-h-[2.8em] px-5 text-[14px] leading-relaxed text-muted">{p.description || "No description yet."}</p>
                   <div className="mt-4 flex gap-4 border-t border-border px-5 py-3.5 text-[12.5px] font-semibold text-faint">
                     <span>{p.robotName}</span>
-                                        <span>rev {p.revision}</span>
+                    <span>rev {p.revision}</span>
                     <span className="ml-auto">{ago(p.updatedAt)}</span>
                   </div>
                 </motion.article>
@@ -220,11 +229,11 @@ export default function ProjectsPage() {
                 <div className="mt-8 space-y-7">
                   <div>
                     <label className="mb-1.5 block text-[14px] font-bold">Project name</label>
-                    <input className="h-12 w-full rounded-xl border-2 border-border bg-panel px-4 text-[16px] font-medium outline-none placeholder:text-faint focus:border-accent focus-visible:outline-none" autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="My Autonomous Warehouse Robot" />
+                    <input maxLength={80} className="h-12 w-full rounded-xl border-2 border-border bg-panel px-4 text-[16px] font-medium outline-none placeholder:text-faint focus:border-accent focus-visible:outline-none" autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="My Autonomous Warehouse Robot" />
                   </div>
                   <div>
                     <label className="mb-1.5 block text-[14px] font-bold">Description</label>
-                    <textarea className="h-24 w-full resize-none rounded-xl border-2 border-border bg-panel px-4 py-3 text-[15px] font-medium outline-none placeholder:text-faint focus:border-accent focus-visible:outline-none" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What should your robot do?" />
+                    <textarea maxLength={500} className="h-24 w-full resize-none rounded-xl border-2 border-border bg-panel px-4 py-3 text-[15px] font-medium outline-none placeholder:text-faint focus:border-accent focus-visible:outline-none" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What should your robot do?" />
                   </div>
                   <div>
                     <label className="block text-[14px] font-bold">Start from</label>

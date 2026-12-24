@@ -72,7 +72,11 @@ export function IdeShell({ projectId, demo, children }: { projectId?: string; de
   async function exportZip() {
     if (demo) return gate("export your project");
     await flushCommands();
-    const res = await fetch(`/api/projects/${projectId}/export`);
+    const res = await fetch(`/api/projects/${projectId}/export`).catch(() => null);
+    if (!res) {
+      toast.error("Could not reach the server.");
+      return;
+    }
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
       toast.error(j?.error?.message ?? "Export failed");

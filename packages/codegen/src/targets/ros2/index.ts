@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import type { RobotIR } from "@roboforge/ir";
+import { oneLine } from "@roboforge/spec";
 import type { GeneratedFile, GenerationContext, TargetGenerator } from "../../types";
 import { region } from "../../util/regions";
-import { CodeWriter, GENERATED_BANNER_HASH, GENERATED_BANNER_PY, pyFloat } from "../../util/text";
+import { CodeWriter, GENERATED_BANNER_HASH, GENERATED_BANNER_PY, pyFloat, xmlEscape } from "../../util/text";
 import { emitBehaviorPy, pyDevices, type PyDevice } from "./behavior-py";
 
 const ID = "ros2";
@@ -59,7 +60,7 @@ function packageXml(name: string, description: string, maintainer: string, build
 <package format="3">
   <name>${name}</name>
   <version>0.1.0</version>
-  <description>${description}</description>
+  <description>${xmlEscape(oneLine(description))}</description>
   <maintainer email="user@example.com">${maintainer}</maintainer>
   <license>Apache-2.0</license>
 
@@ -115,7 +116,8 @@ function emitUrdf(ctx: GenerationContext): string {
       const m = rc.instance.mount;
       const isWheel = wheelIds.has(rc.instance.id);
       if (!m && !isWheel && !rc.def.sensor) continue;
-      const pose = m ?? { x: 0, y: 0, z: 0, yawDeg: 0 };
+      // Wheels without a mount pose rest on the ground rather than below it.
+      const pose = m ?? { x: 0, y: 0, z: isWheel ? drive?.wheelRadiusM ?? 0.035 : 0, yawDeg: 0 };
       const yaw = (pose.yawDeg * Math.PI) / 180;
       const name = rc.instance.name;
       w.line();
@@ -218,6 +220,7 @@ import time
 from typing import Optional
 
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu as ImuMsg
 from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Float32
@@ -270,7 +273,7 @@ class TopicServo:
 class TopicDistanceSensor:
     def __init__(self, node: Node, name: str, timeout_s: float) -> None:
         self._v = _Fresh(timeout_s)
-        node.create_subscription(Range, f"sensors/{name}/range", self._on_msg, 10)
+        node.create_subscription(Range, f"sensors/{name}/range", self._on_msg, qos_profile_sensor_data)
 
     def _on_msg(self, msg: Range) -> None:
         r = msg.range
@@ -286,7 +289,7 @@ class TopicDistanceSensor:
 class TopicImu:
     def __init__(self, node: Node, name: str, timeout_s: float) -> None:
         self._v = _Fresh(timeout_s)
-        node.create_subscription(ImuMsg, f"sensors/{name}/imu", self._on_msg, 10)
+        node.create_subscription(ImuMsg, f"sensors/{name}/imu", self._on_msg, qos_profile_sensor_data)
 
     def _on_msg(self, msg: ImuMsg) -> None:
         q = msg.orientation
@@ -311,6 +314,10 @@ class TopicSwitch:
         self._fail_active = fail_active
         node.create_subscription(Bool, f"sensors/{name}/active", lambda m: self._v.set(bool(m.data)), 10)
 
+    def has_reported(self) -> bool:
+        """True once at least one message has arrived."""
+        return self._v.value is not None
+
     def is_active(self) -> bool:
         v = self._v.get()
         return self._fail_active if v is None else v
@@ -320,7 +327,7 @@ class TopicLidar:
     def __init__(self, node: Node, topic: str, timeout_s: float, front_half_angle_deg: float = 15.0) -> None:
         self._v = _Fresh(timeout_s)
         self._half = math.radians(front_half_angle_deg)
-        node.create_subscription(LaserScan, topic, self._on_msg, 10)
+        node.create_subscription(LaserScan, topic, self._on_msg, qos_profile_sensor_data)
 
     def _on_msg(self, msg: LaserScan) -> None:
         valid = []
@@ -366,7 +373,8 @@ class NodeLogger:
 function emitNode(ctx: GenerationContext, devices: PyDevice[]): string {
   const drive = ctx.spec.robot.drive;
   const nm = (id: string) => ctx.ir.hardware.byId.get(id)?.instance.name ?? id;
-  const estops = new Set(ctx.ir.behavior.estopComponentIds.map(nm));
+  const estopNames = ctx.ir.behavior.estopComponentIds.map(nm).filter((n) => devices.some((d) => d.name === n && d.hal === "switch"));
+  const estops = new Set(estopNames);
   const ctor = (d: PyDevice) => {
     switch (d.hal) {
       case "motor": return `TopicMotor(self, "${d.name}")`;
@@ -422,15 +430,32 @@ ${devices.map((d) => `            ${d.name}=${ctor(d)},`).join("\n")}
         self._state_pub = self.create_publisher(String, "behavior/state", 10)
         self._estop_pub = self.create_publisher(Bool, "behavior/estop_latched", 10)
 ${drive ? `        self._cmd_vel_pub = self.create_publisher(Twist, "cmd_vel", 10)
-` : ""}        self.behavior.begin(self._now_ms())
+` : ""}        # E-stop inputs that must report once before anything moves. Without this wait, the fail-safe
+        # "no message yet" reading would latch the e-stop on the very first tick.
+        self._waiting_for = [${estopNames.map((n) => `("${n}", self.robot.${n})`).join(", ")}]
+        self._started = False
         period = 1.0 / float(self.get_parameter("tick_rate_hz").value)
         self.create_timer(period, self._tick)
+
+    def _start_when_safe(self) -> bool:
+        missing = [name for name, switch in self._waiting_for if not switch.has_reported()]
+        if missing:
+            self.get_logger().warning(
+                "waiting for e-stop input: " + ", ".join(f"sensors/{n}/active" for n in missing),
+                throttle_duration_sec=5.0,
+            )
+            return False
+        self.behavior.begin(self._now_ms())
+        self._started = True
         self.get_logger().info("behavior started")
+        return True
 
     def _now_ms(self) -> int:
         return int((time.monotonic() - self._t0) * 1000.0)
 
     def _tick(self) -> None:
+        if not self._started and not self._start_when_safe():
+            return
         self.behavior.tick(self._now_ms())
         self._state_pub.publish(String(data=self.behavior.state.value))
         self._estop_pub.publish(Bool(data=self.behavior.estop_latched))

@@ -21,9 +21,12 @@ function cssVar(name: string, fallback: string): string {
 /** Draws the arena, trail, sensor rays and robot. Returns the world-to-screen mapping. */
 export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: RobotSim, pad = 28): { scale: number; ox: number; oy: number } {
   const dpr = window.devicePixelRatio || 1;
-  if (cv.width !== W * dpr || cv.height !== H * dpr) {
-    cv.width = W * dpr;
-    cv.height = H * dpr;
+  // Canvas sizes are whole pixels; without rounding, 125% display scaling resized it every frame.
+  const pw = Math.round(W * dpr);
+  const ph = Math.round(H * dpr);
+  if (cv.width !== pw || cv.height !== ph) {
+    cv.width = pw;
+    cv.height = ph;
     cv.style.width = `${W}px`;
     cv.style.height = `${H}px`;
   }

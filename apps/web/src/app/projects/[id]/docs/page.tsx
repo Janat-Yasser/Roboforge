@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { marked } from "marked";
 import { api } from "@/lib/api";
+import { safeHref } from "@/lib/safe-url";
 import { useProject } from "@/lib/store";
 
 const DOCS = [
@@ -23,15 +24,24 @@ export default function DocsPage() {
 
   useEffect(() => {
     setHtml(null);
+    let current = true;
     api<{ file: { content: string } }>(`/api/projects/${projectId}/files/${doc.split("/").map(encodeURIComponent).join("/")}`)
       .then((r) => {
+        if (!current) return; // another document was opened meanwhile
         const renderer = new marked.Renderer();
         // Raw HTML in Markdown is escaped (files can be user-edited), never injected.
         renderer.html = ({ text }) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
         renderer.code = ({ text, lang }) => (lang === "mermaid" ? `<pre class="mermaid">${text.replace(/</g, "&lt;")}</pre>` : `<pre><code>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</code></pre>`);
+        const link = renderer.link;
+        renderer.link = function (token) {
+          return safeHref(token.href) ? link.call(this, token) : this.parser.parseInline(token.tokens);
+        };
         setHtml(marked.parse(r.file.content, { renderer, async: false }) as string);
       })
-      .catch(() => setHtml(""));
+      .catch(() => current && setHtml(""));
+    return () => {
+      current = false;
+    };
   }, [doc, projectId]);
 
   useEffect(() => {
