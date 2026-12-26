@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 "use client";
 import { useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { create } from "zustand";
 import { analyzeProject, type Analysis } from "@roboforge/codegen";
 import { applyCommands, CommandError, MapCatalog, type Command, type ComponentDefinition, type RobotSpec } from "@roboforge/spec";
 import { api, ApiClientError } from "./api";
 import { builtinCatalog, demoSpec } from "./demo";
 import { toast } from "./toast";
+import { workspaceBase } from "./workspace-path";
 
 export type Selection =
   | { kind: "component"; id: string }
@@ -202,9 +204,7 @@ export function flushCommands(): Promise<unknown> {
 
 /** URL prefix for workspace pages: /projects/<id> or /demo. */
 export function useBasePath(): string {
-  const mode = useProject((s) => s.mode);
-  const id = useProject((s) => s.project?.id);
-  return mode === "demo" ? "/demo" : `/projects/${id ?? ""}`;
+  return workspaceBase(usePathname());
 }
 
 export function useIsDemo(): boolean {
