@@ -1,26 +1,114 @@
-# RoboForge
+<p align="center">
+  <a href="https://janat-yasser.github.io/Roboforge/demo/simulate/">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/pictures/hero-phone.svg">
+    <img src="docs/pictures/hero.svg" width="880" alt="Crash it here first. A yellow test track seen from above, with black and yellow striped walls. The big black words are the obstacle. A small round robot drives a full lap around them, measuring the way ahead with a red beam. One lap: 12.4 metres, 4 bumps. RoboForge: design a robot, test it on screen, and get its code.">
+  </picture>
+  </a>
+</p>
 
-[![CI](https://github.com/Janat-Yasser/Roboforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Janat-Yasser/Roboforge/actions/workflows/ci.yml)
-[![Live demo](https://github.com/Janat-Yasser/Roboforge/actions/workflows/pages.yml/badge.svg)](https://janat-yasser.github.io/Roboforge/demo/simulate/)
+<p align="center">
+  <a href="https://github.com/Janat-Yasser/Roboforge/actions/workflows/ci.yml"><img src="https://github.com/Janat-Yasser/Roboforge/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/Janat-Yasser/Roboforge/actions/workflows/pages.yml"><img src="https://github.com/Janat-Yasser/Roboforge/actions/workflows/pages.yml/badge.svg" alt="Live demo"></a>
+</p>
 
-**[Try it in your browser →](https://janat-yasser.github.io/Roboforge/demo/simulate/)** No install, no account.
+<p align="center">
+  <a href="https://janat-yasser.github.io/Roboforge/demo/simulate/"><b>Drive it in your browser</b></a> &nbsp;&nbsp;
+  <a href="#crash-it-here-first">The simulator</a> &nbsp;&nbsp;
+  <a href="#keep-the-smoke-in">The checks</a> &nbsp;&nbsp;
+  <a href="#one-robot-55-files">The code</a> &nbsp;&nbsp;
+  <a href="#run-it-yourself">Run it yourself</a>
+</p>
 
-An engineering IDE for robots. Describe a robot once — hardware, wiring, behavior — and RoboForge
-validates it and generates a real, editable, Git-ready codebase: PlatformIO firmware (ESP32 / Arduino /
-STM32) with a HAL, drivers and native unit tests, ROS 2 packages (URDF/Xacro, launch, params, behavior
-node, pytest), hardware docs (BOM, wiring, pinout, power budget), containers and CI. Before you build
-anything, you can watch the robot run its behavior in a 2D simulator.
+RoboForge is a workshop for robots. You describe a robot once: its parts, its wiring and what it should do. RoboForge checks the wiring, lets you drive the robot on screen, and then writes the whole project for it, with firmware, ROS 2 packages, wiring sheets and tests.
 
-![The demo rover in the simulator: it drives across a room, its distance sensor's ray finds a wall, it turns away, then the e-stop is pressed and everything stops](docs/img/simulator.gif)
+The [live demo](https://janat-yasser.github.io/Roboforge/demo/) has a small rover ready to take apart. It needs no install and no account, and it saves nothing.
 
-The [live demo](https://janat-yasser.github.io/Roboforge/demo/) is the same ready-made rover you get at `/demo` after `pnpm dev`:
-edit the robot, wiring and behavior, read the generated code and run it in the simulator. It runs entirely in the browser,
-so nothing is saved. Accounts, saved projects, builds and the AI assistant need the full app (see Quick start).
-The static site is built by `apps/web/scripts/build-static.mjs`.
+## Crash it here first
 
-| Wire it, with live checks | Program it with blocks |
+[![The rover in the simulator: it drives across a room until its sensor finds the wall, turns away, and stops when the emergency stop is pressed](docs/img/simulator.gif)](https://janat-yasser.github.io/Roboforge/demo/simulate/)
+
+Your robot drives through a room before you've bought a single part. The simulator follows the same rules as the firmware it will get later. Sensors measure from where you mounted them, bumpers close when they touch something, and the emergency stop is a button you can hit. Drag a box in its way and see what it does.
+
+The lap at the top of this page was driven in this simulator, with the words as the obstacle. The rover bumped into something four times, because its one sensor only looks straight ahead. That's cheaper to find out here.
+
+## Keep the smoke in
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/pictures/smoke-phone.svg">
+    <img src="docs/pictures/smoke.svg" width="880" alt="Keep the smoke in. A distance sensor gets its power from a 5 volt supply, and a puff of smoke rises from the controller pin it talks to. RoboForge says: front_tof.SDA drives 5 V into mcu.GPIO21, which tolerates 3.6 V. Power front_tof.VIN from 3.3 V or add a level shifter. Then the wire moves over to 3.3 volts, the smoke is gone, and there are no errors.">
+  </picture>
+</p>
+
+Engineers joke that electronics run on smoke, because once it gets out they stop working. While you wire, more than 40 checks look for the ways to let it out: too much voltage on a pin, two parts on one address, a missing ground, a battery that can't keep up. The message in the picture is what RoboForge really says about that wire.
+
+The library has 38 real parts to pick from. You can draw every wire yourself, or press **Auto-wire** and let it find free pins that fit.
+
+| The wiring, with its pin table and power budget | What the robot does, as blocks |
 |---|---|
-| ![Wiring canvas with the ESP32, motor driver, sensor and battery, plus the pin table and power budget](docs/img/wiring.png) | ![Behavior graph for the obstacle avoider: read the sensor, branch on distance, turn or drive](docs/img/behavior.png) |
+| ![The wiring canvas: controller, motor driver, sensor and battery, with every pin in a table and the load on each supply](docs/img/wiring.png) | ![The behavior of the rover as blocks: read the sensor, compare the distance, then turn away or drive on](docs/img/behavior.png) |
+
+## One robot, 55 files
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="docs/pictures/files-phone.svg">
+    <img src="docs/pictures/files.svg" width="880" alt="One robot. 55 files. The files made for the demo rover, drawn as the parts of a model kit still in their plastic frames. Firmware: 22 files, C++ for the ESP32, with its own tests. ROS 2: 18 files, three packages, with tests and a robot model. The rest: 15 files, wiring, pins, parts list, Docker, CI. Together 3,712 lines. One part is white: robot.yaml, the description all the others are made from.">
+  </picture>
+</p>
+
+This is everything you get for the demo rover, and it's yours to keep: a normal project, ready for Git, that builds without RoboForge. The firmware can target ESP32, Arduino or STM32. When you change the robot, the files are written again, but the parts you wrote yourself stay.
+
+## What it can't do
+
+- **It doesn't flash the board.** You get the code, and you upload it with PlatformIO.
+- **The simulator is flat and simple.** Wheels don't slip, LiDAR is cut down to two values, and tilt always reads 0.
+- **Not every part has firmware.** LiDAR, for example, only works on the ROS 2 side.
+- **ROS 2 and the firmware don't talk to each other yet.** A micro-ROS bridge is planned.
+
+## Run it yourself
+
+The demo has the editors, the checks, the simulator and the generated code. Accounts, saved projects, builds and the AI assistant need the full app: Node 22+, pnpm 10, and Docker if you want builds to run the tests.
+
+```bash
+pnpm install
+pnpm db:local         # a database without installing one; leave it running
+pnpm db:setup         # in a second terminal: tables and the parts library
+pnpm dev              # http://localhost:3000
+```
+
+<details>
+<summary><b>Other databases, the build worker, Windows</b></summary>
+
+<br>
+
+| Option | Command | Notes |
+|---|---|---|
+| Embedded (no install) | `pnpm db:local` — leave it running | PGlite: real Postgres compiled to WebAssembly, data in `.data/pglite`. Single developer. |
+| Docker | `pnpm db:up` | Postgres 16 container |
+| Native PostgreSQL | create role/db `roboforge` / `roboforge` | e.g. `psql -U postgres -c "CREATE USER roboforge WITH PASSWORD 'roboforge' CREATEDB;"` then `psql -U postgres -c "CREATE DATABASE roboforge OWNER roboforge;"` |
+
+All options listen on `localhost:5432`, which is the default `DATABASE_URL`
+(`postgresql://roboforge:roboforge@localhost:5432/roboforge`).
+
+```bash
+pnpm install
+pnpm db:setup         # migrations + component library (run once, and again after pulling new parts or migrations)
+pnpm dev              # http://localhost:3000
+pnpm worker           # optional, third terminal: build worker
+pnpm sandbox:build    # optional, needs Docker: sandbox image so builds run the generated tests
+```
+
+Without Docker, the worker still validates, generates and packages builds. The steps that test and compile are reported as *skipped*, and never run on your own machine.
+
+**Windows PowerShell 5** doesn't accept `&&`, so run commands one per line. Set variables with `$env:DATABASE_URL = "..."` and `$env:ANTHROPIC_API_KEY = "..."`.
+
+Or run everything with `docker compose up` (Postgres, web and worker; see the notes in `docker-compose.yml`).
+
+</details>
+
+## Under the hood
 
 ```
 Robot Specification (robot.yaml)  →  Robot IR  →  Validation  →  Code generators  →  Tests / Docs / Export
@@ -28,12 +116,14 @@ Robot Specification (robot.yaml)  →  Robot IR  →  Validation  →  Code gene
  Hardware · Wiring · Behavior editors · YAML · AI assistant   (all through the same typed commands)
 ```
 
-Read **[ARCHITECTURE.md](ARCHITECTURE.md)** for the design (product/system architecture, repo layout,
-DB schema, spec schema, API, frontend/backend, code generation, validation engine, ADRs).
+Every editor, and the AI assistant too, changes the robot through the same set of commands. That's why every change can be undone, checked and drawn the same way. **[ARCHITECTURE.md](ARCHITECTURE.md)** has the whole design.
 
-## What works in V1
+<details>
+<summary><b>Everything that works, step by step</b></summary>
 
-The full vertical slice, exercised by `e2e/v1-flow.mjs` through the real UI:
+<br>
+
+The whole path is tested through the real interface by `e2e/v1-flow.mjs`.
 
 1. Create a project (blank or from the *differential-drive obstacle avoider* template).
 2. Add an ESP32, two DC motors, a TB6612FNG driver, a VL53L0X distance sensor, battery, buck, e-stop.
@@ -60,45 +150,26 @@ The full vertical slice, exercised by `e2e/v1-flow.mjs` through the real UI:
    behavior tests inside a network-less, read-only, unprivileged container; artifacts are downloadable.
 9. **Export** → a zip of the complete repository.
 
-Every spec change is a numbered revision (history + restore). The AI assistant (optional,
-`ANTHROPIC_API_KEY`) edits the spec only through typed tools and returns a proposal you apply or discard.
+Every change is a numbered revision, with history and restore. The AI assistant is optional (`ANTHROPIC_API_KEY`). It edits the robot only through typed tools, and returns a proposal you apply or throw away.
 
-## Quick start
+</details>
 
-Requirements: Node 22+ and pnpm 10. Optional: Docker (sandboxed builds, or Postgres in a container)
-or a native PostgreSQL 16.
+<details>
+<summary><b>Which parts have firmware</b></summary>
 
-**1. A database** — pick one:
+<br>
 
-| Option | Command | Notes |
-|---|---|---|
-| Embedded (no install) | `pnpm db:local` — leave it running | PGlite: real Postgres compiled to WebAssembly, data in `.data/pglite`. Single developer. |
-| Docker | `pnpm db:up` | Postgres 16 container |
-| Native PostgreSQL | create role/db `roboforge` / `roboforge` | e.g. `psql -U postgres -c "CREATE USER roboforge WITH PASSWORD 'roboforge' CREATEDB;"` then `psql -U postgres -c "CREATE DATABASE roboforge OWNER roboforge;"` |
+- DC motors on an H-bridge, CAN BLDC motors (ESP32 TWAI, ODrive CANSimple framing) and hobby servos
+- VL53L0X, HC-SR04, Sharp IR, MPU-6050 and BNO08x sensors, and switches
+- Compiling needs the `roboforge/sandbox-pio` image, which has the toolchains in it. Without it, that step is reported as *skipped*.
+- In the simulator, motors answer with a short delay, and your own functions always succeed.
 
-All options listen on `localhost:5432`, which is the default `DATABASE_URL`
-(`postgresql://roboforge:roboforge@localhost:5432/roboforge`).
+</details>
 
-**2. Run** (in another terminal):
+<details>
+<summary><b>Tests</b></summary>
 
-```bash
-pnpm install
-pnpm db:setup         # migrations + component library (run once, and again after pulling new parts or migrations)
-pnpm dev              # http://localhost:3000
-pnpm worker           # optional, third terminal: build worker
-pnpm sandbox:build    # optional, needs Docker: sandbox image so builds run the generated tests
-```
-
-Without Docker the worker still validates, generates and packages builds; test/compile steps are
-reported as *skipped* (they never run on the host).
-
-**Windows / PowerShell:** Windows PowerShell 5 does not accept `&&` — run commands one per line
-(all `pnpm` scripts are cross-platform). Set variables with `$env:DATABASE_URL = "..."`,
-`$env:ANTHROPIC_API_KEY = "..."`.
-
-Or run everything with `docker compose up` (Postgres + web + worker; see notes in `docker-compose.yml`).
-
-## Tests
+<br>
 
 ```bash
 pnpm test        # 48 unit/integration tests: commands, IR, simulator, validation rules, code generation,
@@ -109,7 +180,12 @@ pnpm typecheck
 pnpm e2e         # full UI flow against a running server (Playwright)
 ```
 
-## Repository
+</details>
+
+<details>
+<summary><b>Repository</b></summary>
+
+<br>
 
 | Path | What |
 |---|---|
@@ -125,24 +201,20 @@ pnpm e2e         # full UI flow against a running server (Playwright)
 | `infra/sandbox` | Sandbox images |
 | `e2e` | End-to-end UI flow |
 
-## Security notes
+The static demo is built by `apps/web/scripts/build-static.mjs`. The pictures on this page are drawn by `docs/draw/draw.mjs`, from a lap, a file list and an error message that `docs/draw/data/run.ts` gets out of RoboForge itself.
+
+</details>
+
+<details>
+<summary><b>Security</b></summary>
+
+<br>
 
 - Passwords: scrypt. Sessions: random tokens, stored hashed, httpOnly cookies.
 - Every project, file and build route is scoped to the signed-in user.
 - Rate limits (in-memory, per instance): sign-in 10 / 15 min per IP and 5 per email, sign-up 5 / hour per IP, AI assistant 30 / hour per user (`ASSISTANT_HOURLY_LIMIT`).
 - Builds run in a container with no network, a read-only root, all capabilities dropped, a non-root user, and CPU, memory, PID and time limits.
 
-## Known limits (V1)
-
-- Firmware cross-compilation needs the `roboforge/sandbox-pio` image (toolchains baked in); without it
-  that step is reported as *skipped*, never run on the host.
-- Firmware drivers: H-bridge DC motors, CAN BLDC (ESP32 TWAI, ODrive CANSimple framing), VL53L0X,
-  HC-SR04, Sharp IR, MPU-6050, BNO08x, hobby servos, switches. LiDAR is handled by the ROS 2 target.
-- The ROS 2 target runs the behavior against topics; a micro-ROS firmware bridge is planned.
-- The simulator is 2D and kinematic: no wheel slip, motor response is a first-order lag, IMU pitch and
-  roll read 0, LiDAR is reduced to its two channels, and user functions always succeed.
-- Device deployment (flashing from the browser) is designed-for (HAL seam) but not implemented.
-
-## License
+</details>
 
 © 2026 Janat Yasser. All rights reserved. See [LICENSE](LICENSE).
