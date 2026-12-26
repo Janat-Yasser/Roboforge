@@ -1,0 +1,13 @@
+{
+  "name": "readme-pictures",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "draw": "node draw.mjs"
+  },
+  "dependencies": {
+    "@fontsource/archivo": "6.0.0",
+    "@fontsource/big-shoulders-stencil": "6.0.0",
+    "fontkit": "3.1.1"
+  }
+}
