@@ -60,10 +60,21 @@ cd "${pkgDir}"
 python3 -m pytest -q -p no:cacheprovider test
 `;
 
+/**
+ * Cross-compiles inside the PlatformIO image. Its toolchains are read-only and there is no network:
+ * PlatformIO gets a scratch home that links to them, and the libraries are copied in, not downloaded.
+ * One job at a time: by default it starts one per host core, which the sandbox has no memory for.
+ */
 export const PIO_SCRIPT = `set -eu
+baked="$PLATFORMIO_CORE_DIR"
+export PLATFORMIO_CORE_DIR=/tmp/pio
+mkdir -p /tmp/pio
+ln -s "$baked"/* /tmp/pio/
 cp -r /work/firmware /tmp/fw
 cd /tmp/fw
-pio run
+mkdir -p .pio
+cp -r "$baked/../seed/.pio/libdeps" .pio/
+pio run -j 1
 `;
 
 /**

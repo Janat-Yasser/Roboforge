@@ -166,7 +166,7 @@ Every change is a numbered revision, with history and restore. The AI assistant 
 
 - DC motors on an H-bridge, CAN BLDC motors (ESP32 TWAI, ODrive CANSimple framing) and hobby servos
 - VL53L0X, HC-SR04, Sharp IR, MPU-6050 and BNO08x sensors, and switches
-- Compiling needs the `roboforge/sandbox-pio` image, which has the toolchains in it. Without it, that step is reported as *skipped*.
+- Compiling needs the `roboforge/sandbox-pio` image, which has the toolchains and driver libraries in it. Build it with `WITH_PIO=1 pnpm sandbox:build` (about 10 GB on disk). Without it, that step is reported as *skipped*.
 - In the simulator, motors answer with a short delay, and your own functions always succeed.
 
 </details>
