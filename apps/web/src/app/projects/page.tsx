@@ -2,11 +2,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { useTheme } from "next-themes";
-import { ArrowRight, LogOut, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, Copy, FileUp, LogOut, Plus, Search, Trash2, X } from "lucide-react";
 import { TEMPLATES, createFromTemplate, type TemplateId } from "@roboforge/ir";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
@@ -45,11 +45,20 @@ export default function ProjectsPage() {
   const [template, setTemplate] = useState<TemplateId>("obstacle-avoider");
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
+  const [working, setWorking] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
 
   const refresh = () => api<{ projects: ProjectSummary[] }>("/api/projects").then((r) => setProjects(r.projects));
   useEffect(() => {
     refresh().catch((e) => toast.error(e.message));
     api<{ user: { name: string; email: string } }>("/api/auth/me").then((r) => setUser(r.user)).catch(() => {});
+    // "Start a project from it" on an example robot leads here with the template to use.
+    const wanted = TEMPLATES.find((t) => t.id === new URLSearchParams(window.location.search).get("new"));
+    if (wanted) {
+      setTemplate(wanted.id);
+      setCreating(true);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   }, []);
 
   async function create(e: React.FormEvent) {
@@ -61,6 +70,31 @@ export default function ProjectsPage() {
     } catch (err) {
       toast.error((err as Error).message);
       setBusy(false);
+    }
+  }
+
+  async function duplicate(p: ProjectSummary) {
+    setWorking(true);
+    try {
+      const r = await api<{ project: { name: string } }>(`/api/projects/${p.id}/duplicate`, { method: "POST" });
+      await refresh();
+      toast.ok(`Created “${r.project.name}”`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function importFile(file: File | undefined) {
+    if (!file) return;
+    setWorking(true);
+    try {
+      const r = await api<{ project: { id: string } }>("/api/projects/import", { method: "POST", json: { yaml: await file.text() } });
+      router.push(`/projects/${r.project.id}/overview`);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setWorking(false);
     }
   }
 
@@ -111,7 +145,11 @@ export default function ProjectsPage() {
       <main className="site flex-1 pb-28 pt-12 sm:pt-16">
         <div className="flex flex-wrap items-end justify-between gap-8">
           <h1 className="display max-w-[15ch] text-[clamp(40px,6vw,84px)]">{projects?.length === 0 ? "An empty bench. Best kind." : first ? `What are we building, ${first}?` : "What are we building?"}</h1>
-          <button className="btn-ink" onClick={() => setCreating(true)}><Plus className="size-4" /> New project</button>
+          <div className="flex flex-wrap gap-3">
+            <input ref={picker} type="file" accept=".yaml,.yml" className="hidden" aria-label="robot.yaml file" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ""; }} />
+            <button className="btn-line" disabled={working} onClick={() => picker.current?.click()}><FileUp className="size-4" /> Import robot.yaml</button>
+            <button className="btn-ink" onClick={() => setCreating(true)}><Plus className="size-4" /> New project</button>
+          </div>
         </div>
 
         {projects === null ? (
@@ -139,6 +177,7 @@ export default function ProjectsPage() {
                   </div>
                   <p className="text-[15px] text-muted">{p.componentCount} {p.componentCount === 1 ? "part" : "parts"}, revision {p.revision}<span className="block text-faint">Changed {ago(p.updatedAt)}</span></p>
                   <div className="flex items-center gap-1">
+                    <button className="relative z-[1] grid size-10 place-items-center rounded-xl text-faint transition-colors hover:bg-raised hover:text-fg" disabled={working} onClick={() => duplicate(p)} title="Duplicate project" aria-label={`Duplicate ${p.name}`}><Copy className="size-4" /></button>
                     <button className="relative z-[1] grid size-10 place-items-center rounded-xl text-faint transition-colors hover:bg-raised hover:text-err" onClick={() => remove(p)} title="Delete project" aria-label={`Delete ${p.name}`}><Trash2 className="size-4" /></button>
                     <ArrowRight className="size-6 text-faint transition-all group-hover:translate-x-1 group-hover:text-hot" />
                   </div>

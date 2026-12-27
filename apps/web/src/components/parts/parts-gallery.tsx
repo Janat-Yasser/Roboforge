@@ -5,32 +5,9 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import type { ComponentDefinition } from "@roboforge/spec";
+import { CATEGORIES as CATS, keyFigure } from "@/lib/part-facts";
 import { PartGlyph } from "./part-glyph";
 
-const CATS: [string, string][] = [
-  ["controller", "Controllers"],
-  ["sbc", "Computers"],
-  ["sensor", "Sensors"],
-  ["switch", "Switches"],
-  ["motor_driver", "Motor drivers"],
-  ["motor", "Motors"],
-  ["servo", "Servos"],
-  ["power", "Batteries"],
-  ["regulator", "Regulators"],
-  ["communication", "Communication"],
-];
-
-/** The number an engineer looks for first, per kind of part. */
-function keyFigure(p: ComponentDefinition): string {
-  if (p.power?.kind === "battery") return `${p.power.nominalV} V, ${p.power.capacityMah} mAh`;
-  if (p.motor) return `${p.motor.ratedVoltage.min}–${p.motor.ratedVoltage.max} V, stalls at ${(p.motor.stallCurrentMa / 1000).toFixed(1)} A`;
-  if (p.driverChannels) return `${p.driverChannels.length} × ${(p.driverChannels[0]!.continuousCurrentMa / 1000).toFixed(1)} A`;
-  if (p.controller) return `${p.controller.logicLevelV} V logic, ${p.pins.filter((x) => x.type === "gpio").length} I/O pins`;
-  const range = p.sensor?.channels[0]?.range;
-  if (p.sensor?.kind === "distance" && range) return `${Math.round(range[0] * 100)}–${Math.round(range[1] * 100)} cm`;
-  const supply = p.pins.find((x) => x.type === "power_in")?.voltage;
-  return supply ? `${supply.min}–${supply.max} V supply` : p.interfaces.join(", ");
-}
 
 /** The library as an index: grouped by kind, one line per part, the key figure on the right. */
 export function PartsGallery({ parts }: { parts: ComponentDefinition[] }) {

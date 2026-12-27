@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import "server-only";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
-import { applyCommands, RobotSpec, toIdentifier } from "@roboforge/spec";
+import { applyCommands, createEmptySpec, parseSpecYaml, RobotSpec, toIdentifier } from "@roboforge/spec";
 import { createFromTemplate, type TemplateId } from "@roboforge/ir";
-import { builds, getDb, LocalObjectStore, memberships, projectRevisions, projects, type ObjectStore } from "@roboforge/db";
+import { builds, getDb, LocalObjectStore, memberships, projectFiles, projectRevisions, projects, type ObjectStore } from "@roboforge/db";
 import type { SessionUser } from "../auth";
 import { ApiError, forbidden, notFound, pgErrorCode, UNIQUE_VIOLATION } from "../http";
 import { getCatalog } from "./catalog";
@@ -41,8 +41,44 @@ export async function createProject(user: SessionUser, input: { name: string; de
   const ident = toIdentifier(input.name);
   const spec = createFromTemplate(input.template, catalog, ident, input.name);
   if (input.description) spec.robot.description = input.description;
+  return insertProject(user, spec, `Created from template '${input.template}'`);
+}
+
+/** Longest project name; the same limit as in the New project form. */
+const NAME_MAX = 80;
+
+/** Creates a project from the text of a robot.yaml file. */
+export async function importProject(user: SessionUser, yaml: string) {
+  const parsed = parseSpecYaml(yaml);
+  if (!parsed.ok) {
+    const { path, message } = parsed.errors[0]!;
+    throw new ApiError(422, "INVALID_SPEC", `This is not a valid robot.yaml: ${path ? `${path}: ` : ""}${message.split("\n")[0]}`, parsed.errors.slice(0, 20));
+  }
+  // spec.replace also checks what the schema cannot: duplicate ids and wires to pins that do not exist.
+  const spec = applyCommands(createEmptySpec("robot", "Robot"), [{ type: "spec.replace", spec: parsed.spec }], { catalog: await getCatalog() });
+  spec.robot.displayName = spec.robot.displayName.slice(0, NAME_MAX);
+  return insertProject(user, spec, "Imported from robot.yaml");
+}
+
+/** Copies a project's design and its files, with the code people wrote in them. History and builds stay behind. */
+export async function duplicateProject(user: SessionUser, projectId: string) {
+  await getProjectForUser(user, projectId);
+  const { source, files } = await getDb().transaction(async (tx) => {
+    const [source] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("share");
+    if (!source) throw notFound("Project");
+    return { source, files: await tx.select().from(projectFiles).where(eq(projectFiles.projectId, projectId)) };
+  });
+  const spec = RobotSpec.parse(source.spec);
+  // Only the display name changes: robot.name is part of file paths and package names in the copied code.
+  const suffix = " copy";
+  spec.robot.displayName = source.name.slice(0, NAME_MAX - suffix.length) + suffix;
+  return insertProject(user, spec, `Copied from '${source.name}', revision ${source.revision}`, files);
+}
+
+async function insertProject(user: SessionUser, spec: RobotSpec, message: string, files: (typeof projectFiles.$inferSelect)[] = []) {
+  const name = spec.robot.displayName;
   const db = getDb();
-  const base = ident.replace(/_/g, "-");
+  const base = toIdentifier(name).replace(/_/g, "-");
   const insert = () => db.transaction(async (tx) => {
     const rows = await tx
       .select({ slug: projects.slug })
@@ -53,9 +89,12 @@ export async function createProject(user: SessionUser, input: { name: string; de
     for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
     const [p] = await tx
       .insert(projects)
-      .values({ orgId: user.orgId, name: input.name, slug, description: input.description ?? "", spec, revision: 1, createdById: user.id })
+      .values({ orgId: user.orgId, name, slug, description: spec.robot.description, spec, revision: 1, createdById: user.id })
       .returning();
-    await tx.insert(projectRevisions).values({ projectId: p!.id, number: 1, spec, commands: [], message: `Created from template '${input.template}'`, authorId: user.id });
+    await tx.insert(projectRevisions).values({ projectId: p!.id, number: 1, spec, commands: [], message, authorId: user.id });
+    for (let i = 0; i < files.length; i += 100) {
+      await tx.insert(projectFiles).values(files.slice(i, i + 100).map(({ path, content, ownership, generator }) => ({ projectId: p!.id, path, content, ownership, generator })));
+    }
     return p!;
   });
   for (let attempt = 1; ; attempt++) {

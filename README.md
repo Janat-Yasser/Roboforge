@@ -150,6 +150,11 @@ The whole path is tested through the real interface by `e2e/v1-flow.mjs`.
    behavior tests inside a network-less, read-only, unprivileged container; artifacts are downloadable.
 9. **Export** → a zip of the complete repository.
 
+There are four example robots to start from or to open in the demo (`/robots`). A project also has a **Power** page
+(battery life under load, what hangs on each supply) and a **Parts list** with a CSV download. Projects can be
+duplicated with their code, and moved between accounts as a single `robot.yaml`. Outside a project there are a part
+comparison (`/parts/compare`), calculators (`/tools`) and a list of all validation rules (`/checks`).
+
 Every change is a numbered revision, with history and restore. The AI assistant is optional (`ANTHROPIC_API_KEY`). It edits the robot only through typed tools, and returns a proposal you apply or throw away.
 
 </details>

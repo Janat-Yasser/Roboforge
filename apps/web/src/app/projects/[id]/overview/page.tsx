@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import clsx from "clsx";
-import { ArrowRight, Check, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, Download, RotateCcw } from "lucide-react";
+import { specToYaml } from "@roboforge/spec";
 import { api } from "@/lib/api";
+import { downloadText } from "@/lib/download";
 import { useAnalysis, useBasePath, useIsDemo, useProject } from "@/lib/store";
 import { toast } from "@/lib/toast";
 import { SeverityIcon } from "@/components/ide/validation-bar";
@@ -82,7 +84,7 @@ export default function OverviewPage() {
         }
         cards={
           <div className="grid gap-3 md:grid-cols-3">
-            <BatteryCard analysis={analysis} href={`${base}/wiring`} />
+            <BatteryCard analysis={analysis} href={`${base}/power`} />
             <ChecksCard analysis={analysis} href={`${base}/wiring`} />
             <CodeCard spec={spec} catalog={catalog} href={`${base}/code`} />
           </div>
@@ -118,6 +120,11 @@ export default function OverviewPage() {
                 ))}
               </ul>
             )}
+          </section>
+          <section>
+            <h2 className="display text-[28px]">Take the design with you</h2>
+            <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-muted">The whole robot fits in one readable file. {demo ? "Import it after you make an account and carry on from here." : "Import it on the Projects page to get the robot back, or give it to someone else."}</p>
+            <button className="btn mt-4" onClick={() => downloadText(`${spec.robot.name}.robot.yaml`, specToYaml(spec), "application/yaml")}><Download className="size-4" /> Download robot.yaml</button>
           </section>
           {!demo && revs.length > 0 && (
             <section>

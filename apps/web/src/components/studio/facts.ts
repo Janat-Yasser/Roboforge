@@ -50,28 +50,32 @@ export function systemFacts(ir: RobotIR, system: SystemId): [string, string][] {
     });
 }
 
-/** Typical current of every consumer, largest first (a regulator's load is counted where it is used). */
-export function consumers(ir: RobotIR): { name: string; ma: number }[] {
+/** Current between typical (effort 0) and peak, with every motor stalled (effort 1). */
+export const currentAt = (typicalMa: number, peakMa: number, effort: number) => typicalMa + (peakMa - typicalMa) * effort;
+
+/** Current of every consumer, largest first (a regulator's load is counted where it is used). */
+export function consumers(ir: RobotIR, effort = 0): { name: string; ma: number }[] {
   const hw = ir.hardware;
   const totals = new Map<string, number>();
-  const outputs = (id: string) => hw.power.filter((p) => p.sources.some((s) => s.componentId === id)).reduce((a, p) => a + p.loadTypicalMa, 0);
+  const outputs = (id: string) => hw.power.filter((p) => p.sources.some((s) => s.componentId === id)).reduce((a, p) => a + currentAt(p.loadTypicalMa, p.loadPeakMa, effort), 0);
   for (const net of hw.power) {
     for (const s of net.sinks) {
       const c = hw.byId.get(s.componentId);
       if (!c || c.def.power) continue;
-      const own = c.def.category === "controller" || c.def.category === "sbc" ? Math.max(0, s.typicalMa - outputs(s.componentId)) : s.typicalMa;
+      const ma = currentAt(s.typicalMa, s.peakMa, effort);
+      const own = c.def.category === "controller" || c.def.category === "sbc" ? Math.max(0, ma - outputs(s.componentId)) : ma;
       totals.set(c.instance.name, (totals.get(c.instance.name) ?? 0) + own);
     }
   }
   return [...totals].map(([name, ma]) => ({ name, ma })).filter((x) => x.ma > 0).sort((a, b) => b.ma - a.ma);
 }
 
-/** Hours the battery lasts at typical load, if there is a battery with a load. */
-export function batteryHours(ir: RobotIR): number | undefined {
+/** Hours the battery lasts, by default at typical load, if there is a battery with a load. */
+export function batteryHours(ir: RobotIR, effort = 0): number | undefined {
   for (const c of ir.hardware.components) {
     if (c.def.power?.kind !== "battery") continue;
     const net = ir.hardware.power.find((p) => p.sources.some((s) => s.componentId === c.instance.id));
-    if (net && net.loadTypicalMa > 0) return c.def.power.capacityMah / net.loadTypicalMa;
+    if (net && net.loadTypicalMa > 0) return c.def.power.capacityMah / currentAt(net.loadTypicalMa, net.loadPeakMa, effort);
   }
   return undefined;
 }

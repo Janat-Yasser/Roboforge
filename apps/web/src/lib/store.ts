@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { analyzeProject, type Analysis } from "@roboforge/codegen";
 import { applyCommands, CommandError, MapCatalog, type Command, type ComponentDefinition, type RobotSpec } from "@roboforge/spec";
 import { api, ApiClientError } from "./api";
-import { builtinCatalog, demoSpec } from "./demo";
+import { builtinCatalog, chooseExample, demoSpec, type ExampleId } from "./demo";
 import { toast } from "./toast";
 import { workspaceBase } from "./workspace-path";
 
@@ -37,7 +37,8 @@ interface ProjectStore {
   loadError: string | null;
 
   load(projectId: string): Promise<void>;
-  loadDemo(): void;
+  /** Opens an example robot in the demo; the last one opened in this tab, or Scout, unless another one is asked for. */
+  loadDemo(example?: ExampleId): void;
   reload(): Promise<void>;
   addDefinitions(defs: ComponentDefinition[]): void;
   /** Applies commands optimistically and persists them. Returns false if rejected locally. */
@@ -75,9 +76,9 @@ export const useProject = create<ProjectStore>((set, get) => ({
   pending: 0,
   loadError: null,
 
-  loadDemo() {
+  loadDemo(example) {
     loadTicket++;
-    const spec = demoSpec();
+    const spec = demoSpec(chooseExample(example));
     set((s) => ({
       mode: "demo",
       project: { id: DEMO_ID, name: spec.robot.displayName, revision: 1, generatedRevision: null },

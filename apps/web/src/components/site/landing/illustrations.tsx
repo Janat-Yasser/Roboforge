@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ARENAS, buildRobotIR, RobotSim } from "@roboforge/ir";
 import { drawArena } from "@/components/sim/simulator";
-import { builtinCatalog, demoSpec } from "@/lib/demo";
+import { builtinCatalog, demoSpec, type ExampleId } from "@/lib/demo";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
@@ -228,13 +228,13 @@ export function PartsIllustration() {
 
 /* ------------------------------------------------------------------------------------------ */
 
-/** The real simulator, running the demo robot's behavior on a loop. */
-export function SimIllustration() {
+/** The real simulator, running an example robot's behavior on a loop. */
+export function SimIllustration({ example, name = "Scout" }: { example?: ExampleId; name?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [stats, setStats] = useState({ t: 0, d: 0 });
   useEffect(() => {
-    const spec = demoSpec();
+    const spec = demoSpec(example);
     const ir = buildRobotIR(spec, builtinCatalog());
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const arena = ARENAS[0]!;
@@ -259,12 +259,12 @@ export function SimIllustration() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [example]);
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5">
-      <PanelHead title="Simulate · Scout" meta={`${stats.t.toFixed(0)} s · ${stats.d.toFixed(1)} m`} />
+      <PanelHead title={`Simulate · ${name}`} meta={`${stats.t.toFixed(0)} s · ${stats.d.toFixed(1)} m`} />
       <div ref={box} className="relative h-[260px]">
-        <canvas ref={ref} className="absolute inset-0" aria-label="The demo robot driving around a room and turning away from boxes" />
+        <canvas ref={ref} className="absolute inset-0" aria-label={`${name} driving around a room with boxes`} />
       </div>
     </div>
   );

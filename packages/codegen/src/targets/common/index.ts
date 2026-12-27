@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
+import { aggregateBom } from "./bom";
 import { oneLine, specToYaml } from "@roboforge/spec";
 import { summarizeIR, type RobotIR } from "@roboforge/ir";
 import type { GeneratedFile, GenerationContext, TargetGenerator } from "../../types";
@@ -66,27 +67,6 @@ export const commonTarget: TargetGenerator = {
 };
 
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
-
-function aggregateBom(ir: RobotIR) {
-  const map = new Map<string, { catalogId: string; version: string; name: string; manufacturer: string; category: string; quantity: number; designators: string[]; datasheet?: string }>();
-  for (const rc of ir.hardware.components) {
-    const key = `${rc.def.id}@${rc.def.version}`;
-    const e = map.get(key) ?? {
-      catalogId: rc.def.id,
-      version: rc.def.version,
-      name: rc.def.name,
-      manufacturer: rc.def.manufacturer,
-      category: rc.def.category,
-      quantity: 0,
-      designators: [],
-      ...(rc.def.datasheetUrl ? { datasheet: rc.def.datasheetUrl } : {}),
-    };
-    e.quantity++;
-    e.designators.push(rc.instance.name);
-    map.set(key, e);
-  }
-  return [...map.values()].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
-}
 
 function table(headers: string[], rows: (string | number | undefined)[][]): string {
   const esc = (v: string | number | undefined) => String(v ?? "").replace(/\|/g, "\\|");

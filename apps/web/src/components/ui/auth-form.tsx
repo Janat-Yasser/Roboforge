@@ -37,6 +37,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const signup = mode === "signup";
+  const keepNext = params.get("next") ? `?next=${encodeURIComponent(params.get("next")!)}` : "";
   const strength = Math.min(4, [password.length >= 8, /[A-Z]/.test(password) && /[a-z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password) || password.length >= 14].filter(Boolean).length);
 
   async function submit(e: React.FormEvent) {
@@ -117,9 +118,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </button>
             <p className="mt-6 text-center text-[14.5px] text-muted">
               {signup ? (
-                <>Already have an account? <Link className="link-line text-fg" href={`/login${params.get("next") ? `?next=${encodeURIComponent(params.get("next")!)}` : ""}`}>Log in</Link></>
+                <>Already have an account? <Link className="link-line text-fg" href={`/login${keepNext}`}>Log in</Link></>
               ) : (
-                <>New to RoboForge? <Link className="link-line text-fg" href="/signup">Create a free account</Link></>
+                <>New to RoboForge? <Link className="link-line text-fg" href={`/signup${keepNext}`}>Create a free account</Link></>
               )}
             </p>
             <div className="mt-8 flex items-center gap-4 text-[13px] text-faint"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
