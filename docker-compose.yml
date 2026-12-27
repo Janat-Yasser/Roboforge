@@ -22,6 +22,7 @@ services:
       DATABASE_URL: postgresql://roboforge:roboforge@db:5432/roboforge
       ARTIFACT_DIR: /data/artifacts
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     ports: ["3000:3000"]
     volumes: [artifacts:/data/artifacts]
     depends_on: { db: { condition: service_healthy } }

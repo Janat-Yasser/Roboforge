@@ -18,6 +18,8 @@ import { analyzeProject } from "@roboforge/codegen";
 
 export type ContentBlock =
   | { type: "text"; text: string }
+  /** Must be sent back unchanged with the turn it belongs to. */
+  | { type: "thinking"; thinking: string; signature: string }
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
 
@@ -48,6 +50,9 @@ export interface LlmClient {
   createMessage(req: LlmRequest): Promise<LlmResponse>;
 }
 
+/** Used unless ANTHROPIC_MODEL names another one. */
+export const DEFAULT_MODEL = "claude-sonnet-5-6";
+
 /** The model could not be reached or refused the request (as opposed to a bug on our side). */
 export class LlmError extends Error {}
 
@@ -64,7 +69,7 @@ export class AnthropicClient implements LlmClient {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": this.apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({ model: this.model, ...req }),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(300_000),
     }).catch((e) => {
       throw new LlmError(`LLM request failed: ${(e as Error).message}`);
     });
@@ -250,6 +255,16 @@ Rules:
 - Behavior edits: lay nodes out top-to-bottom with position {x,y} spaced ~150px; reuse existing variables.
 - Finish with a concise engineering summary: what changed, pin/bus/address decisions, and any remaining warnings the engineer must decide on. The engineer reviews your proposal before it is applied.`;
 
+/** Room for thinking, which counts as output, plus the tool calls themselves. */
+const MAX_TOKENS = 16_000;
+
+/** Replies that ended early. Their tool calls may be incomplete, so none of them are run. */
+const CUT_SHORT: Record<string, string> = {
+  refusal: "The AI model declined to continue with this request.",
+  max_tokens: "The answer was too long and was cut off. Try asking for a smaller change.",
+  model_context_window_exceeded: "The conversation became too long. Start a new one and ask again.",
+};
+
 export interface AssistantResult {
   reply: string;
   commands: Command[];
@@ -271,11 +286,15 @@ export async function runAssistant(opts: { spec: RobotSpec; catalog: Draft["cata
   let reply = "";
 
   for (let turn = 0; turn < (opts.maxTurns ?? 12); turn++) {
-    const res = await opts.client.createMessage({ system: SYSTEM, messages, tools: TOOLS.map((t) => t.def), max_tokens: 4096 });
+    const res = await opts.client.createMessage({ system: SYSTEM, messages, tools: TOOLS.map((t) => t.def), max_tokens: MAX_TOKENS });
     messages.push({ role: "assistant", content: res.content });
     const uses = res.content.filter((b): b is Extract<ContentBlock, { type: "tool_use" }> => b.type === "tool_use");
     reply = res.content.filter((b): b is Extract<ContentBlock, { type: "text" }> => b.type === "text").map((b) => b.text).join("\n").trim() || reply;
-    if (!uses.length) break;
+    if (res.stop_reason !== "tool_use" || !uses.length) {
+      const note = CUT_SHORT[res.stop_reason];
+      if (note) reply = reply ? `${reply}\n\n${note}` : note;
+      break;
+    }
     const results: ContentBlock[] = [];
     for (const u of uses) {
       const t = TOOLS.find((x) => x.def.name === u.name);
