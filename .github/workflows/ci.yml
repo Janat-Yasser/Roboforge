@@ -45,3 +45,59 @@ jobs:
         run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  # The V1 flow through the real UI: web app, worker, Postgres and the build sandbox
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: roboforge
+          POSTGRES_PASSWORD: roboforge
+          POSTGRES_DB: roboforge
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U roboforge"
+          --health-interval 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://roboforge:roboforge@localhost:5432/roboforge
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      # Without this image the build would skip the generated tests and still pass
+      - run: pnpm sandbox:build
+
+      - run: pnpm build
+
+      - run: pnpm db:setup
+
+      - name: Start the web app and the worker
+        run: |
+          mkdir -p e2e/screenshots
+          pnpm start > e2e/screenshots/web.log 2>&1 &
+          pnpm worker > e2e/screenshots/worker.log 2>&1 &
+          curl --silent --fail --output /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://localhost:3000
+
+      - run: pnpm e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: e2e/screenshots
+          if-no-files-found: ignore

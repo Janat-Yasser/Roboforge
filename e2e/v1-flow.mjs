@@ -29,6 +29,13 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && !m.text().includes("Failed to load resource") && errors.push(m.text()));
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
+// A step that times out throws: keep a picture of what was on screen.
+process.on("uncaughtException", async (e) => {
+  console.error(e);
+  await shot("failure").catch(() => {});
+  writeFileSync(`${SHOTS}/errors.json`, JSON.stringify(errors, null, 2));
+  process.exit(1);
+});
 /** Canvas node by exact instance name. */
 const node = (name) => page.locator(".react-flow__node").filter({ has: page.locator("div.font-mono", { hasText: new RegExp(`^${name}$`) }) }).first();
 const handle = (text, id) => node(text).locator(`.react-flow__handle[data-handleid="${id}"]`);
@@ -166,6 +173,7 @@ await page.locator("[data-testid=build-log]").getByText(/BUILD (SUCCEEDED|FAILED
 await page.waitForTimeout(1000);
 await shot("07-build");
 check((await page.locator("[data-testid=build-log]").getByText("BUILD SUCCEEDED").count()) > 0, "build succeeds");
+check((await page.locator("[data-testid=build-log]").getByText(/3 Tests 0 Failures/).count()) > 0, "generated firmware tests ran in the sandbox");
 const [artifact] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }).catch(() => null), page.click("a:has-text('Artifacts')")]);
 check(artifact?.suggestedFilename().endsWith(".zip"), "build artifact downloads");
 
