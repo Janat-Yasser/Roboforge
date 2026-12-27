@@ -17,13 +17,15 @@ describe.each(robots)("template %s", (t) => {
     expect(r.files.some((f) => f.path.startsWith("firmware/"))).toBe(true);
   });
 
-  it.each(ARENAS.map((a) => a.id))("keeps moving for two minutes in arena %s", (id) => {
-    const sim = new RobotSim(buildRobotIR(make(t), catalog), { arena: ARENAS.find((a) => a.id === id)!, seed: 7 });
-    let before = 0;
-    for (let i = 0; i < 4; i++) {
-      sim.advance(30_000);
-      expect(sim.distance - before, `metres driven in half-minute ${i + 1}`).toBeGreaterThan(1);
-      before = sim.distance;
+  it.each(ARENAS.map((a) => a.id))("never gets stuck in two minutes in arena %s, whatever the sensor noise", (id) => {
+    const ir = buildRobotIR(make(t), catalog);
+    for (const seed of [1, 2, 3, 4, 5, 6, 7]) {
+      const sim = new RobotSim(ir, { arena: ARENAS.find((a) => a.id === id)!, seed });
+      for (let i = 0; i < 4; i++) {
+        const before = sim.distance;
+        sim.advance(30_000);
+        expect(sim.distance - before, `metres driven in half-minute ${i + 1}, seed ${seed}`).toBeGreaterThan(1);
+      }
     }
   });
 });

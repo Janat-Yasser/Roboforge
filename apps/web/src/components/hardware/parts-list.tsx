@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Download, ExternalLink } from "lucide-react";
 import { aggregateBom } from "@roboforge/codegen";
+import { PartGlyph } from "@/components/parts/part-glyph";
 import { bomCsv } from "@/lib/bom-csv";
 import { downloadText } from "@/lib/download";
 import { keyFigure } from "@/lib/part-facts";
@@ -58,8 +59,9 @@ export function PartsList() {
             const def = catalog.get(i.catalogId, i.version);
             const got = have.includes(i.catalogId);
             return (
-              <li key={`${i.catalogId}@${i.version}`} className="flex items-start gap-4 border-t border-border py-4">
-                <input type="checkbox" className="mt-1.5 size-5 shrink-0 cursor-pointer accent-[var(--rf-hot)]" checked={got} onChange={() => toggle(i.catalogId)} aria-label={`I have ${i.name}`} />
+              <li key={`${i.catalogId}@${i.version}`} className="flex items-center gap-4 border-t border-border py-3">
+                <input type="checkbox" className="size-5 shrink-0 cursor-pointer accent-[var(--rf-hot)]" checked={got} onChange={() => toggle(i.catalogId)} aria-label={`I have ${i.name}`} />
+                {def && <span className={clsx("shrink-0", got && "opacity-40")}><PartGlyph def={def} size={60} /></span>}
                 <div className={clsx("min-w-0 flex-1", got && "opacity-55")}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6">
                     <span className="text-[17px]">{i.quantity > 1 && <b className="font-semibold">{i.quantity} × </b>}<Link href={`/parts/${i.catalogId}`} className="hover:text-hot">{i.name}</Link></span>

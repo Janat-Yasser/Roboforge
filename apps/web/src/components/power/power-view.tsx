@@ -5,6 +5,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { SeverityIcon } from "@/components/ide/validation-bar";
 import { batteryHours, consumers, currentAt } from "@/components/studio/facts";
+import { BatteryDrawing } from "@/components/tools/drawings";
 import { useAnalysis, useBasePath } from "@/lib/store";
 
 const fmt = (ma: number) => (ma >= 1000 ? `${(ma / 1000).toFixed(2)} A` : `${Math.round(ma)} mA`);
@@ -50,6 +51,8 @@ export function PowerView() {
             <div className="mt-1 flex justify-between text-[13px] text-muted"><span>Typical current</span><span>Peak current</span></div>
           </div>
         </div>
+
+        {hours !== undefined && <div className="mt-10 rounded-3xl bg-panel p-6 sm:p-8" aria-hidden="true"><div className="sm:hidden"><BatteryDrawing hours={hours * 0.8} usable={0.8} /></div><div className="hidden sm:block"><BatteryDrawing hours={hours * 0.8} usable={0.8} wide /></div></div>}
 
         {findings.length > 0 && (
           <ul className="mt-10 rounded-2xl bg-panel px-5 py-2">

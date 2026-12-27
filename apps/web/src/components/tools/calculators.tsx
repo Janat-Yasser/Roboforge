@@ -5,6 +5,7 @@ import clsx from "clsx";
 import type { ComponentDefinition } from "@roboforge/spec";
 import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, wheelSpeed, type Fit } from "@/lib/calc";
 import { builtinCatalog } from "@/lib/demo";
+import { BatteryDrawing, DividerDrawing, DriverDrawing, LedDrawing, SpeedDrawing } from "./drawings";
 
 const parts = builtinCatalog().all().sort((a, b) => a.name.localeCompare(b.name));
 const batteries = parts.filter((p) => p.power?.kind === "battery");
@@ -36,17 +37,18 @@ function Pick({ label, options, value, onChange }: { label: string; options: Com
   );
 }
 
-function Calc({ id, title, text, inputs, result, note, tone }: { id: string; title: string; text: string; inputs: React.ReactNode; result: string | undefined; note?: string; tone?: "ok" | "warn" | "err" }) {
+function Calc({ id, title, text, inputs, result, note, tone, children }: { id: string; title: string; text: string; inputs: React.ReactNode; result: string | undefined; note?: string; tone?: "ok" | "warn" | "err"; children?: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-24 gap-8 border-t border-border py-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-      <div>
+    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-24 overflow-hidden rounded-3xl bg-panel lg:grid-cols-[1fr_1.35fr]">
+      <div className="p-6 sm:p-9">
         <h2 id={`${id}-title`} className="display text-[34px]">{title}</h2>
         <p className="mt-3 max-w-[46ch] text-[16px] leading-relaxed text-muted">{text}</p>
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">{inputs}</div>
       </div>
-      <div className="rounded-3xl bg-panel p-6 sm:p-8">
-        <div className="grid gap-5 sm:grid-cols-2">{inputs}</div>
-        <div className="mt-7 border-t border-border pt-6" aria-live="polite">
-          <div className={clsx("text-[44px] font-[350] leading-none tracking-[-0.03em]", tone === "ok" && "text-ok", tone === "warn" && "text-warn", tone === "err" && "text-err", !result && "text-faint")}>{result ?? "—"}</div>
+      <div className="flex flex-col justify-between gap-8 bg-panel-2 p-6 sm:p-9">
+        <div className="flex min-h-[190px] flex-1 items-center" aria-hidden="true">{result && children}</div>
+        <div aria-live="polite">
+          <div className={clsx("text-[clamp(44px,5vw,72px)] font-[350] leading-none tracking-[-0.035em]", tone === "ok" && "text-ok", tone === "warn" && "text-warn", tone === "err" && "text-err", !result && "text-faint")}>{result ?? "—"}</div>
           <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-muted">{result ? note : "Check the numbers: this combination has no answer."}</p>
         </div>
       </div>
@@ -68,7 +70,9 @@ function Runtime() {
       inputs={<><Pick label="Battery" options={batteries} value={battery} onChange={setBattery} /><Num label="Average current" unit="mA" value={load} onChange={setLoad} /><Num label="Capacity you use" unit="%" value={usable} onChange={setUsable} /></>}
       result={h === undefined ? undefined : h >= 1 ? `${h.toFixed(1)} hours` : `${Math.round(h * 60)} minutes`}
       note="Motors decide this. Going uphill or over carpet can take several times the current of driving on a flat floor."
-    />
+    >
+      {h !== undefined && <BatteryDrawing hours={h} usable={Number(usable) / 100} />}
+    </Calc>
   );
 }
 
@@ -85,7 +89,9 @@ function Speed() {
       inputs={<><Pick label="Motor" options={motors.filter((m) => m.motor?.noLoadRpm)} value={motor} onChange={setMotor} /><Num label="Wheel diameter" unit="mm" value={wheel} onChange={setWheel} /></>}
       result={v ? `${v.toFixed(2)} m/s` : undefined}
       note={v ? `${(v * 3.6).toFixed(1)} km/h, from ${rpm} rpm without load at full voltage. Expect less once the motor carries the robot.` : undefined}
-    />
+    >
+      {v && <SpeedDrawing metres={v} wheelMm={Number(wheel)} />}
+    </Calc>
   );
 }
 
@@ -111,7 +117,9 @@ function Driver() {
       result={fit && FIT[fit].result}
       tone={fit && FIT[fit].tone}
       note={fit && m && ch ? `${FIT[fit].note} Stall ${a(m.stallCurrentMa)}; driver ${a(ch.continuousCurrentMa)} continuous, ${a(ch.peakCurrentMa)} peak.` : undefined}
-    />
+    >
+      {m && ch && <DriverDrawing stallMa={m.stallCurrentMa} continuousMa={ch.continuousCurrentMa} peakMa={ch.peakCurrentMa} />}
+    </Calc>
   );
 }
 
@@ -128,7 +136,9 @@ function Divider() {
       inputs={<><Num label="Signal" unit="V" value={vin} onChange={setVin} /><Num label="At most" unit="V" value={target} onChange={setTarget} /><Num label="Resistor from the signal to the pin" unit="Ω" value={r1} onChange={setR1} /></>}
       result={d && fmtOhms(d.r2)}
       note={d && `From the pin to ground. The pin then sees ${d.vout.toFixed(2)} V, and ${d.currentMa.toFixed(1)} mA flows while the signal is high.`}
-    />
+    >
+      {d && <DividerDrawing vin={Number(vin)} vout={d.vout} r1={Number(r1)} r2={d.r2} />}
+    </Calc>
   );
 }
 
@@ -145,13 +155,15 @@ function Led() {
       inputs={<><Num label="Supply" unit="V" value={supply} onChange={setSupply} /><Num label="LED voltage" unit="V" value={forward} onChange={setForward} /><Num label="Current" unit="mA" value={ma} onChange={setMa} /></>}
       result={r && fmtOhms(r.ohms)}
       note={r && `The next standard value up. The LED gets ${r.currentMa.toFixed(1)} mA, and the resistor turns ${Math.round(r.powerMw)} mW into heat${r.powerMw > 250 ? ", more than an ordinary quarter-watt resistor can take" : ""}.`}
-    />
+    >
+      {r && <LedDrawing supply={Number(supply)} ohms={r.ohms} ma={r.currentMa} />}
+    </Calc>
   );
 }
 
 export function Calculators() {
   return (
-    <div className="site">
+    <div className="site grid gap-6">
       <Runtime />
       <Speed />
       <Driver />

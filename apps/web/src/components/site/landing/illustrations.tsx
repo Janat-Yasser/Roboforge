@@ -229,7 +229,7 @@ export function PartsIllustration() {
 /* ------------------------------------------------------------------------------------------ */
 
 /** The real simulator, running an example robot's behavior on a loop. */
-export function SimIllustration({ example, name = "Scout" }: { example?: ExampleId; name?: string }) {
+export function SimIllustration({ example, name = "Scout", tall }: { example?: ExampleId; name?: string; tall?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [stats, setStats] = useState({ t: 0, d: 0 });
@@ -263,7 +263,7 @@ export function SimIllustration({ example, name = "Scout" }: { example?: Example
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5">
       <PanelHead title={`Simulate · ${name}`} meta={`${stats.t.toFixed(0)} s · ${stats.d.toFixed(1)} m`} />
-      <div ref={box} className="relative h-[260px]">
+      <div ref={box} className={clsx("relative", tall ? "h-[300px] sm:h-[460px]" : "h-[260px]")}>
         <canvas ref={ref} className="absolute inset-0" aria-label={`${name} driving around a room with boxes`} />
       </div>
     </div>

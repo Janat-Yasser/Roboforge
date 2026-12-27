@@ -6,7 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import type { ComponentDefinition } from "@roboforge/spec";
-import { CATEGORIES, compareParts } from "@/lib/part-facts";
+import { CATEGORIES, compareParts, magnitude } from "@/lib/part-facts";
 import { PartGlyph } from "./part-glyph";
 
 const MAX = 4;
@@ -31,7 +31,7 @@ export function ComparePartsView({ parts }: { parts: ComponentDefinition[] }) {
 
   const add = (
     <label className="block">
-      <span className="mb-1.5 block text-[14px] text-muted">{chosen.length ? "Add another part" : "Pick a part"}</span>
+      <span className="mb-1.5 block text-[14px] text-muted">{chosen.length ? "Add another part" : "Or pick a part yourself"}</span>
       <select className="input !rounded-xl !py-2.5 !text-[15px]" value="" onChange={(e) => e.target.value && show([...ids, e.target.value])}>
         <option value="">Choose…</option>
         {groups.map(([cat, label]) => {
@@ -44,13 +44,18 @@ export function ComparePartsView({ parts }: { parts: ComponentDefinition[] }) {
 
   if (!chosen.length) {
     return (
-      <div className="site grid gap-12 lg:grid-cols-[1fr_1.4fr]">
-        <div className="max-w-sm">{add}</div>
-        <ul className="border-b border-border">
+      <div className="site">
+        <ul className="grid gap-5 md:grid-cols-2">
           {STARTERS.map((s) => (
-            <li key={s.label}><button onClick={() => show(s.ids)} className="w-full border-t border-border py-5 text-left text-[21px] tracking-[-0.012em] transition-colors hover:border-hot hover:text-hot">{s.label}</button></li>
+            <li key={s.label}>
+              <button onClick={() => show(s.ids)} className="group flex h-full w-full flex-col justify-between gap-6 rounded-3xl bg-panel p-6 text-left transition-colors hover:bg-panel-2 sm:p-8">
+                <span className="flex flex-wrap gap-2">{s.ids.map((id) => { const p = parts.find((x) => x.id === id); return p && <PartGlyph key={id} def={p} size={104} />; })}</span>
+                <span className="display text-[28px] group-hover:text-hot">{s.label}</span>
+              </button>
+            </li>
           ))}
         </ul>
+        <div className="mt-12 max-w-sm">{add}</div>
       </div>
     );
   }
@@ -72,7 +77,7 @@ export function ComparePartsView({ parts }: { parts: ComponentDefinition[] }) {
               {chosen.map((p) => (
                 <th key={p.id} scope="col" className="p-5 font-normal">
                   <div className="flex items-start justify-between">
-                    <PartGlyph def={p} size={92} />
+                    <PartGlyph def={p} size={120} />
                     <button className="grid size-9 place-items-center rounded-xl text-faint hover:bg-raised hover:text-fg" onClick={() => show(ids.filter((x) => x !== p.id))} aria-label={`Remove ${p.name}`}><X className="size-4" /></button>
                   </div>
                   <Link href={`/parts/${p.id}`} className="mt-3 block text-[17px] leading-snug hover:text-hot">{p.name}</Link>
@@ -81,12 +86,22 @@ export function ComparePartsView({ parts }: { parts: ComponentDefinition[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.label} className="border-t border-border align-top">
-                <th scope="row" className="px-5 py-3 font-normal text-muted">{r.label}</th>
-                {r.values.map((v, i) => <td key={ids[i]} className={clsx("break-words px-5 py-3", (!v || (!r.differs && chosen.length > 1)) && "text-faint")}>{v ?? "—"}</td>)}
-              </tr>
-            ))}
+            {rows.map((r) => {
+              const sizes = r.values.map((v) => magnitude(r.label, v));
+              const most = Math.max(...sizes.map((n) => n ?? 0));
+              const bars = r.differs && sizes.filter((n) => n !== undefined).length > 1;
+              return (
+                <tr key={r.label} className="border-t border-border align-top">
+                  <th scope="row" className="px-5 py-3 font-normal text-muted">{r.label}</th>
+                  {r.values.map((v, i) => (
+                    <td key={ids[i]} className={clsx("break-words px-5 py-3", (!v || (!r.differs && chosen.length > 1)) && "text-faint")}>
+                      {v ?? "—"}
+                      {bars && sizes[i] !== undefined && <span className="mt-2 block h-1.5 rounded-full bg-hot" style={{ width: `${Math.max(2, (sizes[i] / most) * 100)}%` }} />}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -78,6 +78,14 @@ export function compareParts(parts: ComponentDefinition[]): { label: string; val
   });
 }
 
+const MEASURED = new Set(["Typical current", "Peak current", "I/O pins", "PWM pins", "Analog inputs", "Current per channel", "Current without load", "Stall current", "Speed without load", "Capacity", "Largest current", "Range", "Weight"]);
+
+/** Size of a fact as a number, for facts where bigger or smaller means something. Of a range, the far end counts. */
+export function magnitude(label: string, value: string | undefined): number | undefined {
+  const m = MEASURED.has(label) ? value?.match(/^(?:[\d.]+–)?([\d.]+) ?(\S+?)?(?:,|$)/) : undefined;
+  return m ? Number(m[1]) * (m[2] === "A" ? 1000 : 1) : undefined;
+}
+
 const ORDER = [
   "Category", "Interfaces", "Supply", "Typical current", "Peak current", "Logic level", "I/O pins", "PWM pins", "Analog inputs", "Channels", "Current per channel",
   "I²C address", "Rated voltage", "Current without load", "Stall current", "Speed without load", "Travel", "Voltage", "Capacity", "Largest current", "Efficiency",

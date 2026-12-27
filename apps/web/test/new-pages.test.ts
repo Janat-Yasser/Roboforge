@@ -3,8 +3,9 @@ import { builtinCatalog } from "@roboforge/catalog";
 import { TEMPLATE_IDS } from "@roboforge/ir";
 import { diagnose, MISTAKES } from "../src/lib/broken";
 import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, standardResistors, wheelSpeed } from "../src/lib/calc";
-import { compareParts, partSpecs } from "../src/lib/part-facts";
+import { compareParts, magnitude, partSpecs } from "../src/lib/part-facts";
 import { ROBOTS } from "../src/lib/robots";
+import { traceOf } from "../src/lib/traces";
 
 const part = (id: string) => builtinCatalog().get(id)!;
 
@@ -59,4 +60,15 @@ it.each(MISTAKES)("the checks catch: $title", (m) => {
 
 it("there is an example page for every robot template", () => {
   expect(ROBOTS.map((r) => r.slug)).toEqual(TEMPLATE_IDS.filter((t) => t !== "blank"));
+});
+
+it("the comparison bars read units and ranges, and ignore facts without a size", () => {
+  expect([magnitude("Stall current", "1.8 A"), magnitude("Peak current", "40 mA"), magnitude("Current per channel", "1.2 A, 3.2 A peak"), magnitude("Range", "0.03–2 m")]).toEqual([1800, 40, 1200, 2]);
+  expect(magnitude("Supply", "VCC: 3–5 V")).toBeUndefined();
+  expect(magnitude("Weight", undefined)).toBeUndefined();
+});
+
+it("every example robot leaves a path in the room, and Bumble bumps", () => {
+  for (const r of ROBOTS) expect(traceOf(r.slug).path.split("L").length, r.name).toBeGreaterThan(50);
+  expect(traceOf("bumper-bot").bumps.length).toBeGreaterThan(0);
 });
