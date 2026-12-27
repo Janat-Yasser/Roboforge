@@ -123,7 +123,7 @@ export function TutorialView({ t }: { t: Tutorial }) {
           </div>
           <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, duration: 0.6 }} className="relative aspect-[4/3] overflow-hidden rounded-3xl">
             <Photo photo={t.photo} className="h-full" priority sizes="(min-width: 768px) 40vw, 100vw" />
-            <span className="absolute bottom-3 right-3 rounded-full bg-black/40 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">Photo: {PHOTOS[t.photo].author} / Unsplash</span>
+            <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">Photo: {PHOTOS[t.photo].author} / Unsplash</span>
           </motion.div>
         </div>
       </header>
