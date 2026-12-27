@@ -7,6 +7,7 @@ import { hostname } from "node:os";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { buildLogs, builds, componentVersions, getDb, getPool, LocalObjectStore, projectFiles, projectRevisions, type BuildStep } from "@roboforge/db";
 import { MapCatalog, RobotSpec, type ComponentDefinition } from "@roboforge/spec";
+import { finishBuild } from "./finish";
 import { filesForRevision, runBuild } from "./pipeline";
 import { createReporter } from "./reporter";
 import { DockerSandbox } from "./sandbox";
@@ -63,14 +64,9 @@ async function processOne(): Promise<boolean> {
       },
       rep,
     );
-    let artifactKey: string | null = null;
-    if (outcome.artifact) {
-      artifactKey = `builds/${job.id}.zip`;
-      await store.put(artifactKey, outcome.artifact);
-    }
     rep.log(outcome.ok ? "BUILD SUCCEEDED" : `BUILD FAILED: ${outcome.error ?? ""}`, "system");
     await rep.flush();
-    await db.update(builds).set({ status: outcome.ok ? "succeeded" : "failed", finishedAt: new Date(), artifactKey, error: outcome.ok ? null : outcome.error ?? null }).where(eq(builds.id, job.id));
+    await finishBuild(db, store, job.id, outcome);
   } catch (e) {
     rep.log(`internal error: ${(e as Error).message}`, "stderr");
     await rep.flush();

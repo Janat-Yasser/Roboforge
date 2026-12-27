@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
@@ -7,6 +7,8 @@ import { dirname, join, resolve, sep } from "node:path";
 export interface ObjectStore {
   put(key: string, data: Uint8Array): Promise<void>;
   get(key: string): Promise<Uint8Array | null>;
+  /** Removes an object. Does nothing if it is already gone. */
+  delete(key: string): Promise<void>;
 }
 
 /** Relative paths start at the repository root: the web app and the worker run in different folders. */
@@ -43,5 +45,9 @@ export class LocalObjectStore implements ObjectStore {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw e;
     }
+  }
+
+  async delete(key: string): Promise<void> {
+    await rm(this.pathFor(key), { force: true });
   }
 }

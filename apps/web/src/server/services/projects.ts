@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { applyCommands, RobotSpec, toIdentifier } from "@roboforge/spec";
 import { createFromTemplate, type TemplateId } from "@roboforge/ir";
-import { getDb, memberships, projectRevisions, projects } from "@roboforge/db";
+import { builds, getDb, LocalObjectStore, memberships, projectRevisions, projects, type ObjectStore } from "@roboforge/db";
 import type { SessionUser } from "../auth";
 import { ApiError, forbidden, notFound, pgErrorCode, UNIQUE_VIOLATION } from "../http";
 import { getCatalog } from "./catalog";
@@ -116,7 +116,18 @@ export async function restoreRevision(user: SessionUser, projectId: string, numb
   return applyProjectCommands(user, projectId, p.revision, [{ type: "spec.replace", spec: rev.spec }], `Restored revision ${number}`);
 }
 
-export async function deleteProject(user: SessionUser, projectId: string) {
+/** Deletes a project with everything it owns, including its build artifacts in the object store. */
+export async function deleteProject(user: SessionUser, projectId: string, store: ObjectStore = new LocalObjectStore()) {
   await getProjectForUser(user, projectId, true);
-  await getDb().delete(projects).where(eq(projects.id, projectId));
+  // Rows first: if this fails, no artifact is lost. A build still running cleans up after itself (see the worker).
+  const removed = await getDb().transaction(async (tx) => {
+    const rows = await tx.delete(builds).where(eq(builds.projectId, projectId)).returning({ key: builds.artifactKey });
+    await tx.delete(projects).where(eq(projects.id, projectId));
+    return rows;
+  });
+  for (const { key } of removed) {
+    if (!key) continue;
+    // The project is already gone, so a storage problem must not be reported as a failed deletion.
+    await store.delete(key).catch((e) => console.error(`[projects] could not delete artifact ${key}:`, e));
+  }
 }
