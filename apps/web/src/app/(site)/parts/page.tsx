@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import Link from "next/link";
-import { PartsGallery } from "@/components/parts/parts-gallery";
+import { PartsGallery } from "@/features/parts/parts-gallery";
 import { PageHead } from "@/components/ui/page-head";
 import { publicParts } from "@/server/services/public-catalog";
 

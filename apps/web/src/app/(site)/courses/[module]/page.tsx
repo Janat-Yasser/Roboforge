@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { notFound } from "next/navigation";
-import { ModuleView } from "@/components/courses/module-view";
-import { MODULES, moduleBySlug } from "@/lib/courses";
+import { ModuleView } from "@/features/courses/module-view";
+import { MODULES, moduleBySlug } from "@/features/courses/content";
 
 export function generateStaticParams() {
   return MODULES.map((m) => ({ module: m.slug }));

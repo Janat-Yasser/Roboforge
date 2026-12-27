@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { bomCsv } from "../src/lib/bom-csv";
+import { bomCsv } from "../src/features/hardware/bom-csv";
 import { createProject, duplicateProject, importProject } from "../src/server/services/projects";
 
 vi.mock("server-only", () => ({}));

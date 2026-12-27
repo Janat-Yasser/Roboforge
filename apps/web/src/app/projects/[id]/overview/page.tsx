@@ -10,9 +10,9 @@ import { api } from "@/lib/api";
 import { downloadText } from "@/lib/download";
 import { useAnalysis, useBasePath, useIsDemo, useProject } from "@/lib/store";
 import { toast } from "@/lib/toast";
-import { SeverityIcon } from "@/components/ide/validation-bar";
-import { BatteryCard, ChecksCard, CodeCard } from "@/components/studio/cards";
-import { RobotStudio } from "@/components/studio/robot-studio";
+import { SeverityIcon } from "@/features/ide/validation-bar";
+import { BatteryCard, ChecksCard, CodeCard } from "@/features/studio/cards";
+import { RobotStudio } from "@/features/studio/robot-studio";
 
 interface Rev { number: number; message: string | null; createdAt: string }
 

@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { PartGlyph } from "@/components/parts/part-glyph";
-import { SIGNAL_COLOR, signalClass } from "@/components/hardware/pin-style";
-import { partSpecs } from "@/lib/part-facts";
+import { PartGlyph } from "@/features/parts/part-glyph";
+import { SIGNAL_COLOR, signalClass } from "@/features/parts/pin-style";
+import { partSpecs } from "@/features/parts/part-facts";
 import { publicParts } from "@/server/services/public-catalog";
 
 async function find(id: string) {
