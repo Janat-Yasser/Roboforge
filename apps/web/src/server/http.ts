@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import "server-only";
 import { NextResponse } from "next/server";
-import { ZodError, type z, type ZodTypeAny } from "zod";
+import { ZodError, type z, type ZodType } from "zod";
 import { CommandError } from "@roboforge/spec";
 
 export class ApiError extends Error {
@@ -106,7 +106,7 @@ async function readLimited(req: Request): Promise<string> {
   }
 }
 
-export async function body<S extends ZodTypeAny>(req: Request, schema: S): Promise<z.infer<S>> {
+export async function body<S extends ZodType>(req: Request, schema: S): Promise<z.infer<S>> {
   const text = await readLimited(req);
   let raw: unknown;
   try {

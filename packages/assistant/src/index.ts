@@ -100,7 +100,7 @@ interface Tool {
   run(d: Draft, input: unknown): unknown;
 }
 
-const tool = <S extends z.ZodTypeAny>(name: string, description: string, schema: S, jsonSchema: Record<string, unknown>, run: (d: Draft, input: z.infer<S>) => unknown): Tool => ({
+const tool = <S extends z.ZodType>(name: string, description: string, schema: S, jsonSchema: Record<string, unknown>, run: (d: Draft, input: z.infer<S>) => unknown): Tool => ({
   def: { name, description, input_schema: jsonSchema },
   run: (d, raw) => run(d, schema.parse(raw)),
 });
@@ -141,7 +141,7 @@ export const TOOLS: Tool[] = [
   tool(
     "add_component",
     "Add a catalog part to the design. Returns its component id. Follow with auto_wire unless the user asked for specific wiring.",
-    z.object({ catalogId: z.string(), name: z.string().regex(/^[a-z_][a-z0-9_]*$/), config: z.record(z.union([z.number(), z.string(), z.boolean()])).default({}) }),
+    z.object({ catalogId: z.string(), name: z.string().regex(/^[a-z_][a-z0-9_]*$/), config: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).default({}) }),
     obj({ catalogId: { type: "string" }, name: { type: "string", description: "lower_snake_case code identifier" }, config: { type: "object" } }, ["catalogId", "name"]),
     (d, i) => {
       const def = d.catalog.get(i.catalogId);
@@ -176,7 +176,7 @@ export const TOOLS: Tool[] = [
   tool(
     "update_component",
     "Rename a component or change its configuration (e.g. i2cAddress, canId, outputVoltage).",
-    z.object({ component: z.string(), name: z.string().optional(), config: z.record(z.union([z.number(), z.string(), z.boolean(), z.null()])).optional() }),
+    z.object({ component: z.string(), name: z.string().optional(), config: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])).optional() }),
     obj({ component: { type: "string" }, name: { type: "string" }, config: { type: "object" } }, ["component"]),
     (d, i) => {
       const c = byName(d, i.component);

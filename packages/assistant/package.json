@@ -12,7 +12,7 @@
     "@roboforge/spec": "workspace:*",
     "@roboforge/ir": "workspace:*",
     "@roboforge/codegen": "workspace:*",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@roboforge/catalog": "workspace:*"

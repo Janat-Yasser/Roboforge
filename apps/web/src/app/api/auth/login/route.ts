@@ -4,7 +4,7 @@ import { createSession, logIn } from "@/server/auth";
 import { body, enforce, route } from "@/server/http";
 import { clientIp, limiter, LIMITS } from "@/server/rate-limit";
 
-const Input = z.object({ email: z.string().email(), password: z.string().min(1) });
+const Input = z.object({ email: z.email(), password: z.string().min(1) });
 
 export const POST = route(async (req) => {
   enforce(limiter(`login:${clientIp(req)}`, LIMITS.login), "sign-in attempts");

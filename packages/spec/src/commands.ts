@@ -40,7 +40,7 @@ export const Command = z.discriminatedUnion("type", [
     patch: z.object({
       name: Identifier.optional(),
       /** Merged into existing config; a null value deletes the key. */
-      config: z.record(ConfigValue.nullable()).optional(),
+      config: z.record(z.string(), ConfigValue.nullable()).optional(),
       layout: Position.optional(),
       mount: Pose.nullable().optional(),
       notes: z.string().optional(),
@@ -61,7 +61,7 @@ export const Command = z.discriminatedUnion("type", [
       label: z.string().optional(),
       position: Position.optional(),
       /** Replaces params entirely (validated against the node kind). */
-      params: z.record(z.unknown()).optional(),
+      params: z.record(z.string(), z.unknown()).optional(),
     }),
   }),
   z.object({ type: z.literal("behavior.node.remove"), nodeId: z.string() }),
