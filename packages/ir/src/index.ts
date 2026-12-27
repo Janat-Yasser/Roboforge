@@ -24,3 +24,4 @@ export function buildRobotIR(spec: RobotSpec, catalog: Catalog): RobotIR {
 export { createFromTemplate, obstacleAvoidance, TEMPLATES, TEMPLATE_IDS, type TemplateId } from "./templates";
 export { BehaviorRuntime, type RuntimeIO } from "./sim/runtime";
 export { RobotSim, ARENAS, type Arena, type Obstacle, type Pose, type SimSensor, type SimLogLine, type SimOptions } from "./sim/world";
+export { CHALLENGES, ChallengeRun, notAllowed, scoreOf, isBetter, type Challenge, type Goal, type Score, type Verdict, type Zone } from "./sim/challenges";

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo, Wordmark } from "../ui/logo";
 
 const COLS = [
-  { title: "Product", links: [["How it works", "/#how"], ["Example robots", "/robots"], ["Parts library", "/parts"], ["Compare parts", "/parts/compare"], ["What it checks", "/checks"], ["Try the demo", "/demo/hardware"], ["Sign up free", "/signup"]] },
+  { title: "Product", links: [["How it works", "/#how"], ["Example robots", "/robots"], ["Challenges", "/challenges"], ["Parts library", "/parts"], ["Compare parts", "/parts/compare"], ["What it checks", "/checks"], ["Try the demo", "/demo/hardware"], ["Sign up free", "/signup"]] },
   { title: "Learn", links: [["Robotics & coding course", "/courses"], ["Your first robot", "/learn/first-robot"], ["Wiring & validation", "/learn/wiring"], ["Programming behavior", "/learn/behavior"], ["Code & export", "/learn/code"], ["Calculators", "/tools"]] },
   { title: "Boards", links: [["ESP32", "/parts/esp32-devkitc"], ["Arduino Uno", "/parts/arduino-uno-r3"], ["STM32 Nucleo", "/parts/stm32-nucleo-f446re"], ["ROS 2", "/learn/code"]] },
 ];

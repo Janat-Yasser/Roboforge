@@ -10,6 +10,7 @@ import { ThemeToggle } from "../theme/theme-toggle";
 
 const NAV = [
   { href: "/robots", label: "Robots" },
+  { href: "/challenges", label: "Challenges" },
   { href: "/parts", label: "Parts" },
   { href: "/courses", label: "Course" },
   { href: "/learn", label: "Tutorials" },
@@ -36,7 +37,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         <Link href="/" className="flex w-fit items-center gap-2.5" aria-label="RoboForge home"><Logo size={26} /><Wordmark /></Link>
         <nav className="hidden rounded-2xl bg-panel p-1 lg:flex" aria-label="Main">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={clsx("rounded-xl px-4 py-2 text-[14px] transition-colors", active(n.href) ? "bg-raised text-fg" : "text-muted hover:text-fg")}>{n.label}</Link>
+            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={clsx("rounded-xl px-3 py-2 text-[14px] transition-colors xl:px-4", active(n.href) ? "bg-raised text-fg" : "text-muted hover:text-fg")}>{n.label}</Link>
           ))}
         </nav>
         <div className="flex items-center justify-end gap-2">

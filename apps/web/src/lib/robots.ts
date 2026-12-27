@@ -41,7 +41,7 @@ export const ROBOTS: ExampleRobot[] = [
     name: "Trident",
     tagline: "Turns to the side with more room",
     summary: "Three ultrasonic sensors, one ahead and one on each side. When the way is blocked, Trident compares left with right instead of always turning the same way.",
-    thinks: ["Measure ahead, left and right", "Closer than 0.45 m ahead: turn to the side with more room", "Almost touching on one side: turn away from it", "Otherwise drive on"],
+    thinks: ["Measure ahead, left and right", "Closer than 0.45 m ahead: turn to the side with more room", "Almost touching on one side: curve away from it", "Otherwise drive on"],
     tryThis: [
       "Choose the Corridor. Scout stays in the first section, and Trident gets through to the far end.",
       "Drag a box against one side of it and see which way it turns.",

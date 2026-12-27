@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { OctagonX, Pause, Play, Plus, RotateCcw } from "lucide-react";
-import { ARENAS, RobotSim, type Arena, type Obstacle } from "@roboforge/ir";
+import { Check, OctagonX, Pause, Play, Plus, RotateCcw } from "lucide-react";
+import { ARENAS, CHALLENGES, ChallengeRun, notAllowed, RobotSim, type Arena, type Challenge, type Obstacle } from "@roboforge/ir";
+import { askedChallenge, keepScore, rememberChallenge, scoreText, useRecords } from "@/lib/challenge-records";
 import { useAnalysis, useBasePath } from "@/lib/store";
 
 const SPEEDS = [1, 2, 4];
@@ -18,8 +19,8 @@ function cssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-/** Draws the arena, trail, sensor rays and robot. Returns the world-to-screen mapping. */
-export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: RobotSim, pad = 28): { scale: number; ox: number; oy: number } {
+/** Draws the arena, a challenge's goal, trail, sensor rays and robot. Returns the world-to-screen mapping. */
+export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: RobotSim, pad = 28, run?: ChallengeRun | null): { scale: number; ox: number; oy: number } {
   // Before layout, or on a very small screen, there is no room to draw; a negative radius would throw.
   if (W <= pad * 2 + 20 || H <= pad * 2 + 20) return { scale: 1, ox: 0, oy: 0 };
   const dpr = window.devicePixelRatio || 1;
@@ -53,6 +54,8 @@ export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: Robo
     ray: cssVar("--rf-sig-uart", "#0ea5a0"),
     err: cssVar("--rf-err", "#e5484d"),
     warn: cssVar("--rf-warn", "#d98a00"),
+    hot: cssVar("--rf-hot", "#d9480f"),
+    ok: cssVar("--rf-ok", "#1b7352"),
   };
 
   // Floor and 0.5 m grid
@@ -80,6 +83,28 @@ export function drawArena(cv: HTMLCanvasElement, W: number, H: number, sim: Robo
   c.fillStyle = col.faint;
   c.font = "11px Inter, system-ui, sans-serif";
   c.fillText("0.5 m grid", X(0) + 8, Y(0) - 8);
+
+  // Goal of a challenge: zones to reach, or the floor covered so far
+  if (run?.challenge.goal.kind === "sweep") {
+    c.fillStyle = col.hot;
+    c.globalAlpha = 0.22;
+    for (const p of run.sweptCells()) c.fillRect(X(p.x - 0.05), Y(p.y + 0.05), 0.1 * scale + 0.5, 0.1 * scale + 0.5);
+    c.globalAlpha = 1;
+  }
+  if (run?.challenge.goal.kind === "reach") {
+    run.challenge.goal.zones.forEach((z, i) => {
+      c.strokeStyle = c.fillStyle = run.reached.has(i) ? col.ok : col.hot;
+      c.lineWidth = 2;
+      c.setLineDash(run.reached.has(i) ? [] : [7, 6]);
+      c.beginPath();
+      c.roundRect(X(z.x), Y(z.y + z.h), z.w * scale, z.h * scale, 6);
+      c.globalAlpha = 0.16;
+      c.fill();
+      c.globalAlpha = 1;
+      c.stroke();
+      c.setLineDash([]);
+    });
+  }
 
   // Obstacles
   for (const o of A.obstacles) {
@@ -181,7 +206,10 @@ export function Simulator() {
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [, setFrame] = useState(0);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const records = useRecords();
   const simRef = useRef<RobotSim | null>(null);
+  const runRef = useRef<ChallengeRun | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag>(null);
@@ -189,9 +217,10 @@ export function Simulator() {
 
   const reset = useCallback(() => {
     if (!ir) return;
-    simRef.current = new RobotSim(ir, { arena: cloneArena(arena), seed: 7 });
+    runRef.current = challenge && new ChallengeRun(challenge, ir);
+    simRef.current = runRef.current?.sim ?? new RobotSim(ir, { arena: cloneArena(arena), seed: 7 });
     setFrame((f) => f + 1);
-  }, [ir, arena]);
+  }, [ir, arena, challenge]);
 
   // A new sim whenever the design or the arena changes.
   useEffect(() => {
@@ -201,8 +230,22 @@ export function Simulator() {
   const chooseArena = (id: string) => {
     setArenaId(id);
     setArena(cloneArena(ARENAS.find((a) => a.id === id)!));
+    setChallenge(null);
+    rememberChallenge(null);
     setRunning(false);
   };
+  const chooseChallenge = (c: Challenge) => {
+    setChallenge(c);
+    rememberChallenge(c.id);
+    setRunning(false);
+  };
+  // The challenge in the address, or the one this tab was on before a visit to another page.
+  useEffect(() => {
+    const id = askedChallenge();
+    setChallenge(CHALLENGES.find((c) => c.id === id) ?? null);
+  }, []);
+
+  const robotName = ir?.spec.robot.displayName.split(" — ")[0] ?? "";
 
   // Main loop: advance in real time × speed, redraw every frame, refresh the side panel ~10 Hz.
   useEffect(() => {
@@ -213,7 +256,14 @@ export function Simulator() {
       const dt = Math.min(100, now - last);
       last = now;
       const sim = simRef.current;
-      if (sim && running) sim.advance(dt * speed);
+      const run = runRef.current;
+      if (run && running) {
+        run.advance(dt * speed);
+        if (run.verdict.state !== "running") {
+          setRunning(false);
+          if (run.verdict.state === "won") keepScore(run, robotName);
+        }
+      } else if (sim && running) sim.advance(dt * speed);
       draw();
       if (now - panelAt > 100) {
         panelAt = now;
@@ -224,14 +274,14 @@ export function Simulator() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, speed]);
+  }, [running, speed, robotName]);
 
   function draw() {
     const cv = canvasRef.current;
     const wrap = wrapRef.current;
     const sim = simRef.current;
     if (!cv || !wrap || !sim) return;
-    view.current = drawArena(cv, wrap.clientWidth, wrap.clientHeight, sim);
+    view.current = drawArena(cv, wrap.clientWidth, wrap.clientHeight, sim, 28, runRef.current);
   }
 
   // Pointer interaction: drag obstacles or the robot, double-click to add or remove a box.
@@ -243,7 +293,7 @@ export function Simulator() {
   };
   const onPointerDown = (e: React.PointerEvent) => {
     const sim = simRef.current;
-    if (!sim) return;
+    if (!sim || challenge) return; // hands off during a challenge
     const p = toWorld(e);
     if (Math.hypot(p.x - sim.pose.x, p.y - sim.pose.y) <= sim.radius) {
       drag.current = { kind: "robot", dx: sim.pose.x - p.x, dy: sim.pose.y - p.y };
@@ -260,6 +310,10 @@ export function Simulator() {
     const d = drag.current;
     const cv = canvasRef.current;
     if (!sim || !cv) return;
+    if (challenge) {
+      cv.style.cursor = "default";
+      return;
+    }
     const p = toWorld(e);
     if (!d) {
       const over = Math.hypot(p.x - sim.pose.x, p.y - sim.pose.y) <= sim.radius || sim.arena.obstacles.some((o) => hitObstacle(o, p.x, p.y));
@@ -284,7 +338,7 @@ export function Simulator() {
   };
   const onDoubleClick = (e: React.MouseEvent) => {
     const sim = simRef.current;
-    if (!sim) return;
+    if (!sim || challenge) return;
     const p = toWorld(e);
     const obs = sim.arena.obstacles;
     const i = obs.findIndex((o) => hitObstacle(o, p.x, p.y));
@@ -307,12 +361,21 @@ export function Simulator() {
 
   if (!ir || !sim) return <div className="p-6 text-[13px] text-muted">Loading the simulator…</div>;
 
+  const run = runRef.current;
+  const barred = challenge ? notAllowed(challenge, ir) : undefined;
+  const over = run && run.verdict.state !== "running";
+  const restart = () => {
+    reset();
+    setRunning(true);
+  };
+  const next = challenge && CHALLENGES[CHALLENGES.indexOf(challenge) + 1];
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-hidden">
+      <div className="flex min-h-[460px] min-w-0 shrink-0 flex-col md:min-h-0 md:flex-1 md:shrink">
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2">
-          <button className="btn btn-primary min-w-20" onClick={() => setRunning((r) => !r)} disabled={!sim.drivable && !ir.behavior.fibers.length}>
-            {running ? <Pause className="size-4" /> : <Play className="size-4" />} {running ? "Pause" : "Run"}
+          <button className="btn btn-primary min-w-20" onClick={() => (over ? restart() : setRunning((r) => !r))} disabled={!!barred || (!sim.drivable && !ir.behavior.fibers.length)}>
+            {running ? <Pause className="size-4" /> : <Play className="size-4" />} {running ? "Pause" : over ? "Run again" : "Run"}
           </button>
           <button className="btn" onClick={() => { reset(); setRunning(false); }} title="Put the robot back at the start and restart the behavior">
             <RotateCcw className="size-4" /> Reset
@@ -324,12 +387,11 @@ export function Simulator() {
               </button>
             ))}
           </div>
-          <select className="input w-auto" value={arenaId} onChange={(e) => chooseArena(e.target.value)} aria-label="Arena">
-            {ARENAS.map((a) => (
-              <option key={a.id} value={a.id}>{a.title}</option>
-            ))}
+          <select className="input w-auto" value={challenge ? `!${challenge.id}` : arenaId} onChange={(e) => { const c = CHALLENGES.find((x) => `!${x.id}` === e.target.value); if (c) chooseChallenge(c); else chooseArena(e.target.value); }} aria-label="Arena or challenge">
+            <optgroup label="Free driving">{ARENAS.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}</optgroup>
+            <optgroup label="Challenges">{CHALLENGES.map((c) => <option key={c.id} value={`!${c.id}`}>{c.title}{records[c.id] ? " (won)" : ""}</option>)}</optgroup>
           </select>
-          <button className="btn" onClick={addBox}><Plus className="size-4" /> Box</button>
+          {!challenge && <button className="btn" onClick={addBox}><Plus className="size-4" /> Box</button>}
           {hasEstop && (
             <button
               className={clsx("btn ml-auto", sim.estopPressed ? "btn-danger" : "")}
@@ -340,6 +402,11 @@ export function Simulator() {
             </button>
           )}
         </div>
+        {barred && (
+          <div className="border-b border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px] text-fg">
+            {barred} <Link href={`${base}/hardware`} className="font-medium text-accent hover:underline">Open Hardware</Link>
+          </div>
+        )}
         {sim.problem && (
           <div className="border-b border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px] text-fg">
             {sim.problem} <Link href={`${base}/robot`} className="font-medium text-accent hover:underline">Open Robot</Link>
@@ -361,11 +428,40 @@ export function Simulator() {
             onDoubleClick={onDoubleClick}
             aria-label="Simulation arena. Drag the robot or obstacles; double-click to add or remove a box."
           />
-          <p className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-faint">Drag the robot or a box · double-click to add or remove a box</p>
+          {!challenge && <p className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-faint">Drag the robot or a box · double-click to add or remove a box</p>}
+          <div role="status">
+            {challenge && run && over && (
+              <div className="absolute inset-x-4 bottom-4 mx-auto max-w-[460px] rounded-2xl border border-border-strong bg-panel p-5 shadow-[var(--rf-shadow-lg)]">
+                <p className={clsx("display text-[30px]", run.verdict.state === "won" ? "text-ok" : "text-fg")}>{run.verdict.state === "won" ? "Done." : run.verdict.state === "lost" && run.verdict.why === "bumps" ? "That was a bump." : "Out of time."}</p>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+                  {run.verdict.state === "won"
+                    ? `${robotName} did it: ${scoreText(run)}.`
+                    : run.verdict.state === "lost" && run.verdict.why === "bumps"
+                      ? `It touched something after ${(run.sim.t / 1000).toFixed(0)} seconds. The same robot always drives the same way here, so change something first.`
+                      : `It got ${Math.floor(run.progress * 100)}% of the way. The same robot always drives the same way here, so change something first.`}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {run.verdict.state === "won" ? (next ? <button className="btn btn-primary" onClick={() => chooseChallenge(next)}>Next: {next.title}</button> : <Link href="/challenges" className="btn btn-primary">All challenges</Link>) : <Link href={`${base}/behavior`} className="btn btn-primary">Change its behavior</Link>}
+                  <button className="btn" onClick={restart}><RotateCcw className="size-4" /> Run again</button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <aside className="w-[300px] shrink-0 overflow-auto border-l border-border bg-panel">
+      <aside className="w-full shrink-0 border-t border-border bg-panel md:w-[300px] md:overflow-auto md:border-l md:border-t-0">
+        {challenge && run && (
+          <section className="border-b border-border p-4">
+            <h2 className="display text-[24px]">{challenge.title}</h2>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-muted">{challenge.brief}</p>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-raised" role="progressbar" aria-label="Goal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(run.progress * 100)}>
+              <div className={clsx("h-full rounded-full", run.progress >= 1 ? "bg-ok" : "bg-hot")} style={{ width: `${run.progress * 100}%` }} />
+            </div>
+            <p className="mt-2 flex justify-between text-[13px] tabular-nums text-muted"><span>{goalText(run)}</span><span>{Math.ceil(run.secondsLeft)} s left</span></p>
+            {records[challenge.id] && <p className="mt-3 flex items-start gap-2 text-[13px] text-ok"><Check className="mt-0.5 size-4 shrink-0" /><span>Best: {scoreText(records[challenge.id]!)}, by {records[challenge.id]!.robot}</span></p>}
+          </section>
+        )}
         <div className="panel-title">Run</div>
         <dl className="grid grid-cols-3 gap-2 p-3 text-center">
           <Stat label="Time" value={`${(sim.t / 1000).toFixed(1)} s`} />
@@ -455,6 +551,13 @@ export function Simulator() {
       </aside>
     </div>
   );
+}
+
+function goalText(run: ChallengeRun): string {
+  const g = run.challenge.goal;
+  if (g.kind === "drive") return `${Math.min(run.sim.distance, g.metres).toFixed(1)} of ${g.metres} m`;
+  if (g.kind === "sweep") return `${Math.floor(run.progress * g.share * 100)}% of the floor, goal ${g.share * 100}%`;
+  return g.zones.length > 1 ? `${run.reached.size} of ${g.zones.length} corners` : run.reached.size ? "Arrived" : "On the way";
 }
 
 function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
