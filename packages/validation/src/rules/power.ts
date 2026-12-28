@@ -152,7 +152,7 @@ export const powerRules = [
       const out: RuleFinding[] = [];
       for (const rc of hw.components) {
         const pw = rc.def.power;
-        if (pw?.kind !== "regulator" || pw.topology === "boost") continue;
+        if (pw?.kind !== "regulator" || pw.topology === "boost" || pw.topology === "buck_boost") continue;
         const vin = netVoltage(hw, netOf(hw, rc.instance.id, pw.inputPin));
         const outPin = rc.def.pins.find((p) => p.name === pw.outputPin);
         const vout = typeof rc.instance.config[outPin?.outputVoltageConfigKey ?? ""] === "number"

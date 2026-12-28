@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { PC_END, type BehaviorIR, type CompiledNode, type OperandIR } from "@roboforge/ir";
+import { oneLine } from "@roboforge/spec";
 import { CodeWriter, GENERATED_BANNER_CPP, cppFloat, cppString } from "../../util/text";
 
 export const IMU_FIELDS: Record<string, string> = {
@@ -234,7 +235,7 @@ export function emitBehaviorSource(ir: BehaviorIR, opts: { motors: string[]; est
 
 function emitNode(w: CodeWriter, n: CompiledNode): void {
   const op = n.op;
-  w.line(`case ${n.pc}: {  // ${n.title.replace(/\*\//g, "")} [${n.nodeId}]`);
+  w.line(`case ${n.pc}: {  // ${n.title} [${oneLine(n.nodeId)}]`);
   w.indent(() => {
     switch (op.op) {
       case "sensor_read": {

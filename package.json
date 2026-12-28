@@ -20,10 +20,24 @@
     "db:setup": "pnpm db:migrate && pnpm db:seed"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@types/node": "^22.10.0",
     "playwright": "1.56.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^3.0.0"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "overrides": {
+      "next>postcss": "^8.5.23",
+      "cross-spawn@7": "^7.1.1",
+      "dompurify@3": "^3.5.0",
+      "es-toolkit@1": "^1.53.1",
+      "semver@7": "^7.8.6",
+      "source-map-js@1": "^1.2.2",
+      "vite": "^7.3.8",
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0"
+    }
   }
 }

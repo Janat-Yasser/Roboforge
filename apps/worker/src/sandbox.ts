@@ -23,6 +23,9 @@ export interface Sandbox {
   run(opts: SandboxRunOptions): Promise<SandboxResult>;
 }
 
+/** Output without line breaks is cut here instead of buffering it all. */
+const MAX_PARTIAL_LINE = 64 * 1024;
+
 /**
  * Runs untrusted build/test commands in a throwaway container:
  * no network (by default), read-only root and workspace, tmpfs scratch, all capabilities dropped,
@@ -62,18 +65,28 @@ export class DockerSandbox implements Sandbox {
       }, o.timeoutMs);
       const pipe = (stream: NodeJS.ReadableStream, kind: "stdout" | "stderr") => {
         let buf = "";
-        stream.on("data", (d: Buffer) => {
-          buf += d.toString();
+        stream.setEncoding("utf8"); // keeps characters split across chunks intact
+        stream.on("data", (d: string) => {
+          buf += d;
           let i;
           while ((i = buf.indexOf("\n")) >= 0) {
             o.onLine(buf.slice(0, i), kind);
             buf = buf.slice(i + 1);
+          }
+          if (buf.length > MAX_PARTIAL_LINE) {
+            o.onLine(buf, kind);
+            buf = "";
           }
         });
         stream.on("end", () => buf && o.onLine(buf, kind));
       };
       pipe(child.stdout!, "stdout");
       pipe(child.stderr!, "stderr");
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        o.onLine(`could not start ${this.docker}: ${e.message}`, "stderr");
+        resolve({ exitCode: 1, timedOut: false });
+      });
       child.on("close", (code) => {
         clearTimeout(timer);
         resolve({ exitCode: code ?? 1, timedOut });

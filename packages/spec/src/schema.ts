@@ -29,7 +29,7 @@ export const ComponentInstance = z.object({
   /** Code identifier used by generators; renameable. */
   name: Identifier,
   ref: ComponentRef,
-  config: z.record(ConfigValue).default({}),
+  config: z.record(z.string(), ConfigValue).default({}),
   /** Mounting pose on the robot body (metres / degrees), used for URDF/TF. */
   mount: Pose.optional(),
   /** Canvas position in the hardware/wiring editor. */
@@ -76,15 +76,15 @@ export const RobotSpec = z.object({
     .object({
       /** Component id of the primary controller; inferred when omitted and exactly one exists. */
       controllerId: z.string().optional(),
-      firmware: z.object({ enabled: z.boolean().default(true) }).default({}),
+      firmware: z.object({ enabled: z.boolean().default(true) }).prefault({}),
       ros2: z
         .object({ enabled: z.boolean().default(false), distro: RosDistro.default("jazzy") })
-        .default({}),
+        .prefault({}),
     })
-    .default({}),
+    .prefault({}),
   components: z.array(ComponentInstance).default([]),
   connections: z.array(Connection).default([]),
-  behavior: BehaviorGraph.default({}),
+  behavior: BehaviorGraph.prefault({}),
 });
 export type RobotSpec = z.infer<typeof RobotSpec>;
 export type RobotSpecInput = z.input<typeof RobotSpec>;
@@ -108,5 +108,11 @@ export function toIdentifier(input: string, fallback = "robot"): string {
     .replace(/^_+|_+$/g, "")
     .replace(/_+/g, "_");
   if (!s) return fallback;
-  return /^[a-z_]/.test(s) ? s : `_${s}`;
+  // ROS 2 package names must start with a letter, so "3D Bot" becomes robot_3d_bot, not _3d_bot.
+  return /^[a-z]/.test(s) ? s : `${fallback}_${s}`;
+}
+
+/** Collapses free text (labels, display names) to one line that is safe inside a code comment. */
+export function oneLine(text: string): string {
+  return text.replace(/[\s\u0000-\u001f\u0085\u2028\u2029]+/g, " ").trim().replace(/\\+$/, "");
 }

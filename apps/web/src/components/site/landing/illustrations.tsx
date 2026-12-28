@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ARENAS, buildRobotIR, RobotSim } from "@roboforge/ir";
 import { drawArena } from "@/components/sim/simulator";
-import { builtinCatalog, demoSpec } from "@/lib/demo";
+import { builtinCatalog, demoSpec, type ExampleId } from "@/lib/demo";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
@@ -11,7 +11,6 @@ import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 function PanelHead({ title, meta }: { title: string; meta: string }) {
   return (
     <div className="-mx-5 -mt-5 mb-4 flex items-center gap-3 border-b border-border bg-panel-2 px-4 py-2.5">
-      <span className="flex gap-1.5"><span className="size-2.5 rounded-full bg-accent-3" /><span className="size-2.5 rounded-full bg-accent-2" /><span className="size-2.5 rounded-full bg-green" /></span>
       <span className="text-[12.5px] font-semibold text-muted">{title}</span>
       <span className="ml-auto flex items-center gap-1.5 rounded-full bg-green/12 px-2 py-0.5 text-[11px] font-bold text-green"><span className="size-1.5 animate-pulse rounded-full bg-green" />{meta}</span>
     </div>
@@ -40,7 +39,7 @@ const CHECKS = [
 export function WiringIllustration() {
   const i = useTicker(CHECKS.length, 2200);
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border bg-panel p-5 shadow-[var(--rf-shadow-lg)]">
+    <div className="relative overflow-hidden rounded-2xl border border-border bg-panel p-5">
       <PanelHead title="Design checks" meta="live" />
       <svg viewBox="0 0 420 220" className="w-full">
         <defs>
@@ -116,19 +115,19 @@ const BLOCKS = [
 export function BehaviorIllustration() {
   const i = useTicker(BLOCKS.length, 900);
   return (
-    <div className="space-y-2 overflow-hidden rounded-2xl border border-border bg-panel p-5 shadow-[var(--rf-shadow-lg)]">
+    <div className="space-y-2 overflow-hidden rounded-2xl border border-border bg-panel p-5">
       <PanelHead title="Behavior · obstacle avoider" meta="running" />
       {BLOCKS.map((b, k) => (
         <motion.div
           key={b.t}
           animate={{ scale: i === k ? 1.03 : 1, x: i === k ? 6 : 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 22 }}
-          className={clsx("flex items-center gap-3 rounded-xl border bg-panel-2 px-3 py-2.5 text-[13px] font-semibold", i === k ? "border-accent shadow-[var(--rf-shadow-lg)]" : "border-border")}
+          className={clsx("flex items-center gap-3 rounded-xl border bg-panel-2 px-3 py-2.5 text-[13px] font-semibold", i === k ? "border-accent" : "border-border")}
           style={{ marginLeft: b.indent * 28 }}
         >
           <span className="h-6 w-1.5 rounded-full" style={{ background: b.c }} />
           {b.t}
-          {i === k && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-bold text-white">running</span>}
+          {i === k && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[10.5px] font-bold text-on-accent">running</span>}
         </motion.div>
       ))}
     </div>
@@ -173,12 +172,9 @@ export function CodeIllustration() {
     return () => clearInterval(t);
   }, [lines.length]);
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-panel shadow-[var(--rf-shadow-lg)]">
+    <div className="overflow-hidden rounded-2xl border border-border bg-panel">
       <div className="flex items-center gap-2 border-b border-border bg-panel-2 px-3 py-2">
-        <span className="size-2.5 rounded-full bg-accent-3" />
-        <span className="size-2.5 rounded-full bg-accent-2" />
-        <span className="size-2.5 rounded-full bg-green" />
-        <div className="ml-3 flex gap-1 text-[11.5px]">
+        <div className="flex gap-1 text-[11.5px]">
           <span className="rounded-md bg-panel px-2 py-0.5 font-medium">behavior.cpp</span>
           <span className="px-2 py-0.5 text-muted">robot_config.h</span>
           <span className="px-2 py-0.5 text-muted">behavior.py</span>
@@ -200,17 +196,17 @@ export function CodeIllustration() {
 /* ------------------------------------------------------------------------------------------ */
 
 const PARTS = [
-  { name: "ESP32-DevKitC V4", spec: "3.3 V logic · Wi-Fi · 34 GPIO", c: "var(--rf-sig-logic)" },
+  { name: "ESP32-DevKitC V4", spec: "3.3 V logic · Wi-Fi", c: "var(--rf-sig-logic)" },
   { name: "TB6612FNG driver", spec: "4.5–13.5 V · 1.2 A/ch", c: "var(--rf-sig-motor)" },
   { name: "VL53L0X ToF", spec: "I²C 0x29 · 2 m range", c: "var(--rf-sig-i2c)" },
-  { name: "DC gearmotor ×2", spec: "6–12 V · stall 1.6 A", c: "var(--rf-sig-motor)" },
+  { name: "DC gearmotor ×2", spec: "6–12 V · stall 1.1 A", c: "var(--rf-sig-motor)" },
   { name: "LiPo 2S 2200 mAh", spec: "7.4 V nominal", c: "var(--rf-sig-power)" },
 ];
 
 export function PartsIllustration() {
   const i = useTicker(PARTS.length + 2, 1100);
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5 shadow-[var(--rf-shadow-lg)]">
+    <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5">
       <PanelHead title="Bill of materials" meta={`${Math.min(i, PARTS.length)} / ${PARTS.length}`} />
       <ul className="divide-y divide-fg/10">
         {PARTS.map((p, k) => (
@@ -232,13 +228,13 @@ export function PartsIllustration() {
 
 /* ------------------------------------------------------------------------------------------ */
 
-/** The real simulator, running the demo robot's behavior on a loop. */
-export function SimIllustration() {
+/** The real simulator, running an example robot's behavior on a loop. */
+export function SimIllustration({ example, name = "Scout", tall }: { example?: ExampleId; name?: string; tall?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [stats, setStats] = useState({ t: 0, d: 0 });
   useEffect(() => {
-    const spec = demoSpec();
+    const spec = demoSpec(example);
     const ir = buildRobotIR(spec, builtinCatalog());
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const arena = ARENAS[0]!;
@@ -263,12 +259,12 @@ export function SimIllustration() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [example]);
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5 shadow-[var(--rf-shadow-lg)]">
-      <PanelHead title="Simulate · Scout" meta={`${stats.t.toFixed(0)} s · ${stats.d.toFixed(1)} m`} />
-      <div ref={box} className="relative h-[260px]">
-        <canvas ref={ref} className="absolute inset-0" aria-label="The demo robot driving around a room and turning away from boxes" />
+    <div className="overflow-hidden rounded-2xl border border-border bg-panel p-5">
+      <PanelHead title={`Simulate · ${name}`} meta={`${stats.t.toFixed(0)} s · ${stats.d.toFixed(1)} m`} />
+      <div ref={box} className={clsx("relative", tall ? "h-[300px] sm:h-[460px]" : "h-[260px]")}>
+        <canvas ref={ref} className="absolute inset-0" aria-label={`${name} driving around a room with boxes`} />
       </div>
     </div>
   );

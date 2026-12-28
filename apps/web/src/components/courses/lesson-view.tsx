@@ -29,9 +29,8 @@ function highlight(line: string) {
 function CodeBlock({ code, title, lang }: { code: string; title?: string; lang: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-2xl bg-[#0e1b3d] text-[#e7ecff] shadow-[var(--rf-shadow-lg)]">
+    <div className="overflow-hidden rounded-2xl bg-[#0b1319] text-[#e7ecff] shadow-[var(--rf-shadow-lg)]">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5">
-        <span className="flex gap-1.5"><span className="size-2.5 rounded-full bg-[#ff5a5f]" /><span className="size-2.5 rounded-full bg-[#ffc933]" /><span className="size-2.5 rounded-full bg-[#14b886]" /></span>
         <span className="text-[12.5px] font-semibold text-white/70">{title ?? lang}</span>
         <button
           onClick={() => {
@@ -63,8 +62,8 @@ function Exercise({ b, color }: { b: Extract<Block, { type: "exercise" }>; color
     <div className="overflow-hidden rounded-3xl border-2 bg-panel" style={{ borderColor: color }}>
       <div className="flex items-center gap-3 px-6 py-4 text-white" style={{ background: color }}>
         <Dumbbell className="size-5" />
-        <div className="text-[13px] font-bold text-white/80">Hands-on exercise</div>
-        <div className="text-[17px] font-extrabold">{b.title}</div>
+        <div className="text-[13px] font-medium text-white/80">Hands-on exercise</div>
+        <div className="text-[17px] font-medium">{b.title}</div>
       </div>
       <div className="p-6">
         <p className="text-[16px] leading-relaxed"><Inline text={b.task} /></p>
@@ -72,7 +71,7 @@ function Exercise({ b, color }: { b: Extract<Block, { type: "exercise" }>; color
           <ol className="mt-4 space-y-2">
             {b.steps.map((st, i) => (
               <li key={i} className="flex gap-3 text-[15.5px] leading-relaxed">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-raised text-[12px] font-extrabold" style={{ color }}>{i + 1}</span>
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-raised text-[12px] font-medium" style={{ color: "var(--rf-module-text)" }}>{i + 1}</span>
                 <span><Inline text={st} /></span>
               </li>
             ))}
@@ -80,7 +79,7 @@ function Exercise({ b, color }: { b: Extract<Block, { type: "exercise" }>; color
         )}
         {b.solution && (
           <>
-            <button onClick={() => setShow((v) => !v)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-raised px-4 py-2.5 text-[14px] font-bold transition-colors hover:bg-border" aria-expanded={show}>
+            <button onClick={() => setShow((v) => !v)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-raised px-4 py-2.5 text-[14px] font-medium transition-colors hover:bg-border" aria-expanded={show}>
               <ChevronDown className={clsx("size-4 transition-transform", show && "rotate-180")} />
               {show ? "Hide solution" : "Try it first — then show the solution"}
             </button>
@@ -115,29 +114,29 @@ function BlockView({ b, color }: { b: Block; color: string }) {
       return (
         <div className="flex gap-4 rounded-2xl border border-border bg-panel-2 p-5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: color }}><Info className="size-5" /></span>
-          <div><div className="text-[15px] font-extrabold">{b.title}</div><p className="mt-1 text-[15.5px] leading-relaxed text-fg/85"><Inline text={b.text} /></p></div>
+          <div><div className="text-[15px] font-medium">{b.title}</div><p className="mt-1 text-[15.5px] leading-relaxed text-fg/85"><Inline text={b.text} /></p></div>
         </div>
       );
     case "example":
       return (
         <div className="overflow-hidden rounded-3xl border border-border bg-panel shadow-[var(--rf-shadow)]">
           <div className="flex items-center gap-3 border-b border-border bg-panel-2 px-6 py-3.5">
-            <Calculator className="size-5" style={{ color }} />
-            <span className="text-[13px] font-bold text-muted">Worked example</span>
-            <span className="text-[16px] font-extrabold">{b.title}</span>
+            <Calculator className="size-5" style={{ color: "var(--rf-module-text)" }} />
+            <span className="text-[13px] font-medium text-muted">Worked example</span>
+            <span className="text-[16px] font-medium">{b.title}</span>
           </div>
           <div className="space-y-4 p-6">
             <p className="text-[16px] font-semibold leading-relaxed"><Inline text={b.problem} /></p>
             <ol className="space-y-2.5">
               {b.steps.map((st, i) => (
                 <li key={i} className="flex gap-3 text-[15.5px] leading-relaxed">
-                  <span className="mt-0.5 text-[13px] font-extrabold" style={{ color }}>Step {i + 1}</span>
+                  <span className="mt-0.5 text-[13px] font-medium" style={{ color: "var(--rf-module-text)" }}>Step {i + 1}</span>
                   <span><Inline text={st} /></span>
                 </li>
               ))}
             </ol>
             <div className="rounded-2xl px-5 py-4 text-[15.5px] leading-relaxed" style={{ background: `color-mix(in srgb, ${color} 12%, transparent)` }}>
-              <span className="font-extrabold">Answer: </span><Inline text={b.answer} />
+              <span className="font-medium">Answer: </span><Inline text={b.answer} />
             </div>
           </div>
         </div>
@@ -145,11 +144,11 @@ function BlockView({ b, color }: { b: Block; color: string }) {
     case "mistakes":
       return (
         <div className="rounded-3xl border border-border bg-panel p-6 shadow-[var(--rf-shadow)]">
-          <div className="flex items-center gap-2 text-[17px] font-extrabold"><XCircle className="size-5 text-err" /> Common mistakes</div>
+          <div className="flex items-center gap-2 text-[17px] font-medium"><XCircle className="size-5 text-err" /> Common mistakes</div>
           <div className="mt-4 divide-y divide-border">
             {b.items.map(([m, fix]) => (
               <div key={m} className="grid gap-1 py-3 sm:grid-cols-[1fr_1.4fr] sm:gap-6">
-                <div className="flex gap-2 text-[15px] font-bold"><span className="text-err">✕</span><Inline text={m} /></div>
+                <div className="flex gap-2 text-[15px] font-medium"><span className="text-err">✕</span><Inline text={m} /></div>
                 <div className="flex gap-2 text-[15px] text-fg/85"><span className="text-green">✓</span><span><Inline text={fix} /></span></div>
               </div>
             ))}
@@ -173,7 +172,7 @@ function BlockView({ b, color }: { b: Block; color: string }) {
         <ol className="space-y-3">
           {b.items.map((it, i) => (
             <li key={i} className="flex gap-4 rounded-2xl border border-border bg-panel p-4 text-[16px] leading-relaxed shadow-[var(--rf-shadow)]">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full text-[14px] font-extrabold text-white" style={{ background: color }}>{i + 1}</span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full text-[14px] font-medium text-white" style={{ background: color }}>{i + 1}</span>
               <span><Inline text={it} /></span>
             </li>
           ))}
@@ -181,16 +180,16 @@ function BlockView({ b, color }: { b: Block; color: string }) {
       );
     case "tip":
       return (
-        <div className="flex gap-4 rounded-2xl bg-[#ffc933]/20 p-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ffc933] text-[#0e1b3d]"><Lightbulb className="size-5" /></span>
-          <div><div className="text-[14px] font-extrabold">Tip</div><p className="mt-1 text-[15.5px] leading-relaxed"><Inline text={b.text} /></p></div>
+        <div className="flex gap-4 rounded-2xl bg-panel-2 p-5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-hot text-ink"><Lightbulb className="size-5" /></span>
+          <div><div className="text-[14px] font-medium">Tip</div><p className="mt-1 text-[15.5px] leading-relaxed"><Inline text={b.text} /></p></div>
         </div>
       );
     case "warn":
       return (
-        <div className="flex gap-4 rounded-2xl bg-[#ff5a5f]/12 p-5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ff5a5f] text-white"><AlertTriangle className="size-5" /></span>
-          <div><div className="text-[14px] font-extrabold">Safety note</div><p className="mt-1 text-[15.5px] leading-relaxed"><Inline text={b.text} /></p></div>
+        <div className="flex gap-4 rounded-2xl bg-err/10 p-5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-err text-bg"><AlertTriangle className="size-5" /></span>
+          <div><div className="text-[14px] font-medium">Safety note</div><p className="mt-1 text-[15.5px] leading-relaxed"><Inline text={b.text} /></p></div>
         </div>
       );
     case "code":
@@ -200,7 +199,7 @@ function BlockView({ b, color }: { b: Block; color: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {b.items.map(([t, d]) => (
             <div key={t} className="rounded-2xl border border-border bg-panel p-4 shadow-[var(--rf-shadow)]">
-              <div className="text-[15px] font-extrabold" style={{ color }}>{t}</div>
+              <div className="text-[15px] font-medium" style={{ color: "var(--rf-module-text)" }}>{t}</div>
               <div className="mt-1 text-[14.5px] leading-relaxed text-muted"><Inline text={d} /></div>
             </div>
           ))}
@@ -210,12 +209,12 @@ function BlockView({ b, color }: { b: Block; color: string }) {
       return (
         <div className="overflow-x-auto rounded-2xl border border-border bg-panel shadow-[var(--rf-shadow)]">
           <table className="w-full text-[14.5px]">
-            <thead className="bg-panel-2 text-left text-[13px] font-bold text-muted">
+            <thead className="bg-panel-2 text-left text-[13px] font-medium text-muted">
               <tr>{b.head.map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border">
               {b.rows.map((r, i) => (
-                <tr key={i}>{r.map((c, j) => <td key={j} className={clsx("px-4 py-3 align-top", j === 0 && "font-bold")}><Inline text={c} /></td>)}</tr>
+                <tr key={i}>{r.map((c, j) => <td key={j} className={clsx("px-4 py-3 align-top", j === 0 && "font-medium")}><Inline text={c} /></td>)}</tr>
               ))}
             </tbody>
           </table>
@@ -237,15 +236,15 @@ function Quiz({ quiz, color, onPass }: { quiz: QuizQuestion[]; color: string; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passed]);
   return (
-    <div className="rounded-[28px] border border-border bg-panel p-6 shadow-[var(--rf-shadow)] sm:p-8">
+    <div className="rounded-lg border border-border bg-panel p-6 shadow-[var(--rf-shadow)] sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <h2 className="display text-[26px]">Check your understanding</h2>
-        <span className="rounded-full bg-raised px-3 py-1 text-[13px] font-bold text-muted">{quiz.length} questions</span>
+        <span className="rounded-full bg-raised px-3 py-1 text-[13px] font-medium text-muted">{quiz.length} questions</span>
       </div>
       <div className="mt-6 space-y-7">
         {quiz.map((q, qi) => (
           <fieldset key={qi}>
-            <legend className="text-[16.5px] font-bold"><span className="mr-2" style={{ color }}>{qi + 1}.</span>{q.q}</legend>
+            <legend className="text-[16.5px] font-medium"><span className="mr-2" style={{ color: "var(--rf-module-text)" }}>{qi + 1}.</span>{q.q}</legend>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {q.options.map((o, oi) => {
                 const sel = picked[qi] === oi;
@@ -262,7 +261,7 @@ function Quiz({ quiz, color, onPass }: { quiz: QuizQuestion[]; color: string; on
                       right ? "border-green bg-green/10" : wrong ? "border-err bg-err/10" : sel ? "border-accent bg-accent/8" : "border-border hover:border-border-strong hover:bg-raised/50",
                     )}
                   >
-                    <span className={clsx("grid size-6 shrink-0 place-items-center rounded-full border-2 text-[11px] font-extrabold", right ? "border-green bg-green text-white" : wrong ? "border-err bg-err text-white" : sel ? "border-accent bg-accent text-white" : "border-border-strong text-muted")}>
+                    <span className={clsx("grid size-6 shrink-0 place-items-center rounded-full border-2 text-[11px] font-medium", right ? "border-green bg-green text-on-accent" : wrong ? "border-err bg-err text-on-accent" : sel ? "border-accent bg-accent text-on-accent" : "border-border-strong text-muted")}>
                       {right ? <Check className="size-3.5" /> : wrong ? <XCircle className="size-3.5" /> : String.fromCharCode(65 + oi)}
                     </span>
                     {o}
@@ -285,7 +284,7 @@ function Quiz({ quiz, color, onPass }: { quiz: QuizQuestion[]; color: string; on
           <button disabled={!all} onClick={() => setChecked(true)} className="btn-ink disabled:cursor-not-allowed">Check answers</button>
         ) : (
           <>
-            <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={clsx("flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-extrabold", passed ? "bg-green text-white" : "bg-raised")}>
+            <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={clsx("flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-medium", passed ? "bg-green text-white" : "bg-raised")}>
               {passed ? <Trophy className="size-5" /> : null} {score} / {quiz.length} correct{passed ? " — lesson complete!" : ""}
             </motion.div>
             {!passed && (
@@ -320,7 +319,7 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
         <aside className="hidden lg:block">
           <div className="sticky top-24">
             <Link href={`/courses/${m.slug}`} className="flex items-center gap-1.5 text-[14px] font-semibold text-muted hover:text-fg"><ArrowLeft className="size-4" /> Module {m.n}</Link>
-            <div className="mt-3 text-[18px] font-extrabold" style={{ color: m.color }}>{m.title}</div>
+            <div className="mt-3 text-[18px] font-medium" style={{ color: "var(--rf-module-text)" }}>{m.title}</div>
             <ol className="mt-4 space-y-1">
               {m.lessons.map((x, i) => {
                 const d = !!done[lessonKey(m.slug, x.slug)];
@@ -328,7 +327,7 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
                 return (
                   <li key={x.slug}>
                     <Link href={`/courses/${m.slug}/${x.slug}`} className={clsx("flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14.5px] font-semibold transition-colors", on ? "bg-panel text-fg shadow-[var(--rf-shadow)]" : "text-muted hover:bg-raised hover:text-fg")}>
-                      <span className={clsx("grid size-7 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold", d ? "bg-green text-white" : on ? "text-white" : "bg-raised")} style={!d && on ? { background: m.color } : undefined}>
+                      <span className={clsx("grid size-7 shrink-0 place-items-center rounded-lg text-[12px] font-medium", d ? "bg-green text-white" : on ? "text-white" : "bg-raised")} style={!d && on ? { background: m.color } : undefined}>
                         {d ? <Check className="size-4" /> : `${m.n}.${i + 1}`}
                       </span>
                       <span className="leading-snug">{x.title}</span>
@@ -349,16 +348,16 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
         <article className="min-w-0 max-w-3xl">
           <Link href={`/courses/${m.slug}`} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-muted hover:text-fg lg:hidden"><ArrowLeft className="size-4" /> {m.title}</Link>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full px-3 py-1 text-[12.5px] font-bold text-white" style={{ background: m.color }}>Lesson {m.n}.{index + 1}</span>
-            <span className="flex items-center gap-1 rounded-full bg-raised px-3 py-1 text-[12.5px] font-bold text-muted"><Clock className="size-3.5" /> {l.minutes} min</span>
-            {isDone && <span className="flex items-center gap-1 rounded-full bg-green/12 px-3 py-1 text-[12.5px] font-bold text-green"><CheckCircle2 className="size-3.5" /> Completed</span>}
+            <span className="rounded-full px-3 py-1 text-[12.5px] font-medium text-white" style={{ background: m.color }}>Lesson {m.n}.{index + 1}</span>
+            <span className="flex items-center gap-1 rounded-full bg-raised px-3 py-1 text-[12.5px] font-medium text-muted"><Clock className="size-3.5" /> {l.minutes} min</span>
+            {isDone && <span className="flex items-center gap-1 rounded-full bg-green/12 px-3 py-1 text-[12.5px] font-medium text-green"><CheckCircle2 className="size-3.5" /> Completed</span>}
           </div>
           <motion.h1 key={l.slug} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="display mt-4 text-[38px] sm:text-[50px]">{l.title}</motion.h1>
           <p className="mt-3 text-[19px] leading-relaxed text-muted">{l.summary}</p>
 
           <div className="mt-8 grid gap-4 md:grid-cols-[1.3fr_1fr]">
             <div className="rounded-3xl p-6 text-white" style={{ background: m.color }}>
-              <div className="flex items-center gap-2 text-[15px] font-extrabold"><Target className="size-5" /> By the end of this lesson you can</div>
+              <div className="flex items-center gap-2 text-[15px] font-medium"><Target className="size-5" /> By the end of this lesson you can</div>
               <ul className="mt-3 space-y-2">
                 {l.objectives.map((o) => (
                   <li key={o} className="flex gap-2.5 text-[15px] leading-snug text-white/95"><Check className="mt-0.5 size-4 shrink-0" />{o}</li>
@@ -366,7 +365,7 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
               </ul>
             </div>
             <nav className="rounded-3xl border border-border bg-panel p-6 shadow-[var(--rf-shadow)]" aria-label="On this page">
-              <div className="flex items-center gap-2 text-[15px] font-extrabold"><ListChecks className="size-5" style={{ color: m.color }} /> On this page</div>
+              <div className="flex items-center gap-2 text-[15px] font-medium"><ListChecks className="size-5" style={{ color: "var(--rf-module-text)" }} /> On this page</div>
               <ol className="mt-3 space-y-1.5">
                 {l.blocks.filter((b): b is Extract<Block, { type: "h" }> => b.type === "h").map((h, i) => (
                   <li key={h.text}>
@@ -389,20 +388,20 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
           </div>
 
           <div className="mt-12 rounded-3xl border border-border bg-panel-2 p-6 sm:p-7">
-            <div className="flex items-center gap-2 text-[18px] font-extrabold"><ListChecks className="size-5" style={{ color: m.color }} /> Key takeaways</div>
+            <div className="flex items-center gap-2 text-[18px] font-medium"><ListChecks className="size-5" style={{ color: "var(--rf-module-text)" }} /> Key takeaways</div>
             <ul className="mt-4 space-y-2.5">
               {l.recap.map((r) => (
-                <li key={r} className="flex gap-3 text-[15.5px] leading-relaxed"><CheckCircle2 className="mt-0.5 size-5 shrink-0" style={{ color: m.color }} /><Inline text={r} /></li>
+                <li key={r} className="flex gap-3 text-[15.5px] leading-relaxed"><CheckCircle2 className="mt-0.5 size-5 shrink-0" style={{ color: "var(--rf-module-text)" }} /><Inline text={r} /></li>
               ))}
             </ul>
           </div>
 
           {l.tryIt && (
-            <Link href={l.tryIt.href} className="group mt-12 flex items-center gap-5 overflow-hidden rounded-[28px] p-6 text-white transition-transform hover:-translate-y-1 sm:p-8" style={{ background: m.color, boxShadow: `0 6px 0 ${m.dark}` }}>
+            <Link href={l.tryIt.href} className="group mt-12 flex items-center gap-5 overflow-hidden rounded-lg p-6 text-white transition-transform sm:p-8" style={{ background: m.color }}>
               <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20"><PlayCircle className="size-7" /></span>
               <div>
-                <div className="text-[13px] font-bold text-white/80">Hands-on practice</div>
-                <div className="text-[20px] font-extrabold">{l.tryIt.label}</div>
+                <div className="text-[13px] font-medium text-white/80">Hands-on practice</div>
+                <div className="text-[20px] font-medium">{l.tryIt.label}</div>
               </div>
               <ArrowRight className="ml-auto size-6 shrink-0 transition-transform group-hover:translate-x-1" />
             </Link>
@@ -421,19 +420,19 @@ export function LessonView({ m, index }: { m: Module; index: number }) {
           <nav className="mt-10 grid gap-4 sm:grid-cols-2">
             {prev ? (
               <Link href={`/courses/${prev.m.slug}/${prev.l.slug}`} className="card-pop group p-6">
-                <div className="text-[13px] font-bold text-muted">← Previous</div>
-                <div className="mt-1 text-[18px] font-bold group-hover:text-accent">{prev.l.title}</div>
+                <div className="text-[13px] font-medium text-muted">← Previous</div>
+                <div className="mt-1 text-[18px] font-medium group-hover:text-accent">{prev.l.title}</div>
               </Link>
             ) : <span />}
             {next ? (
-              <Link href={`/courses/${next.m.slug}/${next.l.slug}`} className="group rounded-3xl p-6 text-right text-white transition-transform hover:-translate-y-1" style={{ background: next.m.color, boxShadow: `0 5px 0 ${next.m.dark}` }}>
-                <div className="text-[13px] font-bold text-white/80">{next.m === m ? "Next lesson →" : `Next: Module ${next.m.n} →`}</div>
-                <div className="mt-1 text-[18px] font-bold">{next.l.title}</div>
+              <Link href={`/courses/${next.m.slug}/${next.l.slug}`} className="group rounded-3xl p-6 text-right text-white transition-transform " style={{ background: next.m.color }}>
+                <div className="text-[13px] font-medium text-white/80">{next.m === m ? "Next lesson →" : `Next: Module ${next.m.n} →`}</div>
+                <div className="mt-1 text-[18px] font-medium">{next.l.title}</div>
               </Link>
             ) : (
-              <Link href="/signup" className="group rounded-3xl bg-[#14b886] p-6 text-right text-white shadow-[0_5px_0_#0d8f68] transition-transform hover:-translate-y-1">
-                <div className="text-[13px] font-bold text-white/80">Course complete!</div>
-                <div className="mt-1 text-[18px] font-bold">Build your own robot →</div>
+              <Link href="/signup" className="group rounded-3xl bg-accent p-6 text-right text-on-accent transition-transform ">
+                <div className="text-[13px] font-medium text-white/80">Course complete!</div>
+                <div className="mt-1 text-[18px] font-medium">Build your own robot →</div>
               </Link>
             )}
           </nav>

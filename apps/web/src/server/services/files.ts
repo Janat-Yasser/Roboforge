@@ -17,18 +17,27 @@ export interface GenerateOutcome {
   blockedBy: Diagnostic[];
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/** Serializes regeneration, saves and ownership changes, so none of them can overwrite another. */
+async function lockProject(tx: Tx, projectId: string) {
+  const [p] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("update");
+  if (!p) throw notFound("Project");
+  return p;
+}
+
 /**
  * Regenerates the codebase from the current spec and merges it into the stored project files
  * with ownership rules (user files and user regions are never lost).
  */
 export async function generateForProject(user: SessionUser, projectId: string, force = false): Promise<GenerateOutcome> {
-  const p = await getProjectForUser(user, projectId, true);
+  await getProjectForUser(user, projectId, true);
   const catalog = await getCatalog();
-  const result = generateProject(RobotSpec.parse(p.spec), catalog, { force });
-  if (!result.ok) return { ok: false, revision: p.revision, changes: [], blockedBy: result.blockedBy };
+  return getDb().transaction(async (tx) => {
+    const p = await lockProject(tx, projectId);
+    const result = generateProject(RobotSpec.parse(p.spec), catalog, { force });
+    if (!result.ok) return { ok: false, revision: p.revision, changes: [], blockedBy: result.blockedBy };
 
-  const db = getDb();
-  return db.transaction(async (tx) => {
     const existing = await tx.select().from(projectFiles).where(eq(projectFiles.projectId, projectId));
     const merged = mergeGeneration(result.files, existing.map((f) => ({ path: f.path, content: f.content, ownership: f.ownership })));
     const generatorOf = new Map(result.files.map((f) => [f.path, f.generator]));
@@ -84,26 +93,31 @@ const SAFE_PATH = /^(?!\/)(?!.*\.\.)[A-Za-z0-9_\-./ ]+$/;
 export async function saveFile(user: SessionUser, projectId: string, path: string, content: string) {
   await getProjectForUser(user, projectId, true);
   if (!SAFE_PATH.test(path)) throw new ApiError(400, "INVALID_PATH", "Invalid file path.");
-  const db = getDb();
-  const [f] = await db.select().from(projectFiles).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, path)));
-  if (f?.ownership === "generated") {
-    throw new ApiError(409, "FILE_IS_GENERATED", "This file is generated. Change the Robot Specification, or take ownership of the file to edit it.");
-  }
-  const ownership: Ownership = f?.ownership ?? "user";
-  await db
-    .insert(projectFiles)
-    .values({ projectId, path, content, ownership })
-    .onConflictDoUpdate({ target: [projectFiles.projectId, projectFiles.path], set: { content, updatedAt: new Date() } });
-  return { path, ownership };
+  return getDb().transaction(async (tx) => {
+    await lockProject(tx, projectId);
+    const [f] = await tx.select().from(projectFiles).where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, path)));
+    if (f?.ownership === "generated") {
+      throw new ApiError(409, "FILE_IS_GENERATED", "This file is generated. Change the Robot Specification, or take ownership of the file to edit it.");
+    }
+    const ownership: Ownership = f?.ownership ?? "user";
+    await tx
+      .insert(projectFiles)
+      .values({ projectId, path, content, ownership })
+      .onConflictDoUpdate({ target: [projectFiles.projectId, projectFiles.path], set: { content, updatedAt: new Date() } });
+    return { path, ownership };
+  });
 }
 
 export async function setOwnership(user: SessionUser, projectId: string, path: string, ownership: "user") {
   await getProjectForUser(user, projectId, true);
-  const res = await getDb()
-    .update(projectFiles)
-    .set({ ownership, updatedAt: new Date() })
-    .where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, path)))
-    .returning({ path: projectFiles.path });
+  const res = await getDb().transaction(async (tx) => {
+    await lockProject(tx, projectId);
+    return tx
+      .update(projectFiles)
+      .set({ ownership, updatedAt: new Date() })
+      .where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, path)))
+      .returning({ path: projectFiles.path });
+  });
   if (!res.length) throw notFound("File");
   return { path, ownership };
 }

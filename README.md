@@ -144,11 +144,16 @@ The whole path is tested through the real interface by `e2e/v1-flow.mjs`.
    are ray-cast from their mount pose, bumpers close on contact, the e-stop is a button. Drag boxes into
    its path, change the arena, run at 1–4×, and watch variables, motor commands and active nodes live
    (covered by `packages/ir/test/sim.test.ts`).
-7. **Generate** → inspect in Monaco (generated files read-only, `ROBOFORGE:USER` regions preserved,
+7. **Generate** → inspect in Monaco (generated files read-only, `ROBOFORGE:USER` regions preserved, orphaned user code moved to `recovered/`,
    *take ownership* to eject a file). Project-wide search, build errors as editor markers.
 8. **Build** → a worker validates, materializes and runs the generated firmware unit tests and ROS 2
    behavior tests inside a network-less, read-only, unprivileged container; artifacts are downloadable.
 9. **Export** → a zip of the complete repository.
+
+There are four example robots to start from or to open in the demo (`/robots`). A project also has a **Power** page
+(battery life under load, what hangs on each supply) and a **Parts list** with a CSV download. Projects can be
+duplicated with their code, and moved between accounts as a single `robot.yaml`. Outside a project there are a part
+comparison (`/parts/compare`), calculators (`/tools`) and a list of all validation rules (`/checks`).
 
 Every change is a numbered revision, with history and restore. The AI assistant is optional (`ANTHROPIC_API_KEY`). It edits the robot only through typed tools, and returns a proposal you apply or throw away.
 
@@ -161,7 +166,7 @@ Every change is a numbered revision, with history and restore. The AI assistant 
 
 - DC motors on an H-bridge, CAN BLDC motors (ESP32 TWAI, ODrive CANSimple framing) and hobby servos
 - VL53L0X, HC-SR04, Sharp IR, MPU-6050 and BNO08x sensors, and switches
-- Compiling needs the `roboforge/sandbox-pio` image, which has the toolchains in it. Without it, that step is reported as *skipped*.
+- Compiling needs the `roboforge/sandbox-pio` image, which has the toolchains and driver libraries in it. Build it with `WITH_PIO=1 pnpm sandbox:build` (about 10 GB on disk). Without it, that step is reported as *skipped*.
 - In the simulator, motors answer with a short delay, and your own functions always succeed.
 
 </details>
@@ -172,8 +177,9 @@ Every change is a numbered revision, with history and restore. The AI assistant 
 <br>
 
 ```bash
-pnpm test        # 48 unit/integration tests: commands, IR, simulator, validation rules, code generation,
-                 # merge/ownership, assistant tool loop, build pipeline.
+pnpm test        # unit/integration tests: commands, IR, simulator, validation rules, code generation,
+                 # merge/ownership, assistant tool loop, build pipeline, and
+                 # random behavior graphs run through simulator, C++ and Python to prove they agree.
                  # When g++ (and Unity via UNITY_SRC) / pytest are present, generated firmware is
                  # compiled with -Wall -Wextra -Werror and its tests run; generated Python tests run too.
 pnpm typecheck
@@ -212,7 +218,7 @@ The static demo is built by `apps/web/scripts/build-static.mjs`. The pictures on
 
 - Passwords: scrypt. Sessions: random tokens, stored hashed, httpOnly cookies.
 - Every project, file and build route is scoped to the signed-in user.
-- Rate limits (in-memory, per instance): sign-in 10 / 15 min per IP and 5 per email, sign-up 5 / hour per IP, AI assistant 30 / hour per user (`ASSISTANT_HOURLY_LIMIT`).
+- Rate limits (in-memory, per instance): sign-in 10 / 15 min per IP and 5 failures per email, sign-up 5 / hour per IP, AI assistant 30 / hour per user (`ASSISTANT_HOURLY_LIMIT`), builds 60 / hour per user (`BUILD_HOURLY_LIMIT`). Behind more than one reverse proxy, set `TRUSTED_PROXY_HOPS`.
 - Builds run in a container with no network, a read-only root, all capabilities dropped, a non-root user, and CPU, memory, PID and time limits.
 
 </details>

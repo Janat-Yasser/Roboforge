@@ -43,7 +43,9 @@ export function AssistantPanel({ projectId, onClose }: { projectId: string; onCl
   async function send(text: string) {
     if (!text.trim()) return;
     setBusy(true);
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
+    // The API accepts the last 20 messages of up to 8000 characters. Turns come in pairs, so an even
+    // slice still starts with a user message.
+    const history = turns.slice(-20).map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }));
     setTurns((t) => [...t, { role: "user", content: text }]);
     setInput("");
     try {

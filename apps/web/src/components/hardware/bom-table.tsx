@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useProject } from "@/lib/store";
+import { useBasePath, useProject } from "@/lib/store";
 
 /** Bill of materials derived from the spec. */
 export function BomTable() {
   const spec = useProject((s) => s.spec)!;
   const catalog = useProject((s) => s.catalog);
   const [open, setOpen] = useState(false);
+  const base = useBasePath();
   const rows = new Map<string, { name: string; manufacturer: string; qty: number; refs: string[]; category: string }>();
   for (const c of spec.components) {
     const d = catalog.get(c.ref.catalogId, c.ref.version);
@@ -26,6 +28,7 @@ export function BomTable() {
       </button>
       {open && (
         <div className="max-h-48 overflow-auto">
+          <Link href={`${base}/parts`} className="link-line block px-3 py-1.5 text-[12px] text-muted hover:text-fg">Open as a shopping list</Link>
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-left text-[10px] uppercase text-faint">

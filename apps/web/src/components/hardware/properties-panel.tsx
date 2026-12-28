@@ -11,7 +11,10 @@ import { toast } from "@/lib/toast";
 import { SeverityIcon } from "../ide/validation-bar";
 import { CATEGORY_COLOR } from "./pin-style";
 
-/** Text input that commits on blur/Enter, so typing does not create a revision per keystroke. */
+/**
+ * Text input that commits on blur/Enter, so typing does not create a revision per keystroke.
+ * After a commit it shows `value` again: the new one if it was accepted, the old one if not.
+ */
 export function CommitInput({ value, onCommit, className, ...rest }: { value: string; onCommit: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
@@ -21,7 +24,11 @@ export function CommitInput({ value, onCommit, className, ...rest }: { value: st
       className={className ?? "input"}
       value={v}
       onChange={(e) => setV(e.target.value)}
-      onBlur={() => v !== value && onCommit(v)}
+      onBlur={() => {
+        if (v === value) return;
+        onCommit(v);
+        setV(value);
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         if (e.key === "Escape") setV(value);

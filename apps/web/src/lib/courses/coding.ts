@@ -8,8 +8,7 @@ export const CODING: Module = {
   tagline: "From behavior blocks to real C++",
   description:
     "Learn to program robots properly: think like a programmer, set up your tools, read inputs and drive outputs, control motors and sensors, write non-blocking code with millis(), and organise bigger programs as state machines.",
-  color: "#14b886",
-  dark: "#0d8f68",
+  color: "var(--rf-module)",
   photo: "arduinoUno",
   outcomes: [
     "Break a robot task into an algorithm using variables, conditions, loops and functions",

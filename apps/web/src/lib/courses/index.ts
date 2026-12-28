@@ -22,7 +22,6 @@ export function lessonBySlugs(mod: string, lesson: string) {
 export const lessonKey = (m: string, l: string) => `${m}/${l}`;
 export const totalLessons = MODULES.reduce((a, m) => a + m.lessons.length, 0);
 export const totalMinutes = MODULES.reduce((a, m) => a + m.lessons.reduce((b, l) => b + l.minutes, 0), 0);
-export const totalQuestions = MODULES.reduce((a, m) => a + m.lessons.reduce((b, l) => b + l.quiz.length, 0), 0);
 
 /** Anchor id for a heading block. */
 export const headingId = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

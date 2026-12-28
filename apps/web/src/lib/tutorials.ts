@@ -52,7 +52,7 @@ export const TUTORIALS: Tutorial[] = [
         body: ["You can explore the demo without an account. To save your own robot, create a free account."],
         steps: [
           "Click **Start building** and create an account (name, email, password).",
-          "On **My projects**, click **New project** and give it a name, e.g. *My Warehouse Scout*.",
+          "On the projects page, click **New project** and give it a name, e.g. *My Warehouse Scout*.",
           "Pick a starting point: **Blank robot** for an empty design, or **Differential-drive obstacle avoider** to start from a working robot you can modify.",
           "Click **Create project** — the workspace opens on the Overview page.",
         ],
@@ -62,9 +62,9 @@ export const TUTORIALS: Tutorial[] = [
         id: "tour",
         heading: "A tour of the workspace",
         body: [
-          "The left sidebar is the path your robot takes from idea to code: **Overview → Robot → Hardware → Wiring → Behavior → Code → Build & Tests → Docs**.",
+          "The left sidebar is the path your robot takes from idea to code: **Overview → Robot → Hardware → Wiring → Behavior → Simulate → Code → Build & Tests → Docs**.",
           "The bar at the very bottom is the **design health bar**. It always shows whether the design is valid, with one light per area: hardware, electrical, power, pins, buses, software, safety and configuration. Click it to open the list of problems — clicking a problem jumps straight to the part or wire it is about.",
-          "The top bar has **Generate** (turn the design into code), **Build** (run the generated tests), and **Export** (download everything as a ready-to-use project).",
+          "The top bar has **Generate** (turn the design into code) and **Export** (download everything as a ready-to-use project).",
         ],
       },
       {

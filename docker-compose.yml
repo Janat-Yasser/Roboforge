@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: roboforge
       POSTGRES_PASSWORD: roboforge
       POSTGRES_DB: roboforge
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"] # local tools only: the password is public
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U roboforge"]
@@ -22,6 +22,7 @@ services:
       DATABASE_URL: postgresql://roboforge:roboforge@db:5432/roboforge
       ARTIFACT_DIR: /data/artifacts
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     ports: ["3000:3000"]
     volumes: [artifacts:/data/artifacts]
     depends_on: { db: { condition: service_healthy } }
@@ -32,11 +33,11 @@ services:
     environment:
       DATABASE_URL: postgresql://roboforge:roboforge@db:5432/roboforge
       ARTIFACT_DIR: /data/artifacts
-      TMPDIR: /data/work
+      TMPDIR: /tmp/roboforge-work
     volumes:
       - artifacts:/data/artifacts
       # Workspaces are bind-mounted into sandbox containers, so they must live at the same path on the host.
-      - /tmp/roboforge-work:/data/work
+      - /tmp/roboforge-work:/tmp/roboforge-work
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on: { db: { condition: service_healthy } }
 

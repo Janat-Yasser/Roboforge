@@ -195,6 +195,9 @@ with the server's authoritative result.
 - `components/ide/` shell: top bar, navigation rail, properties panel, validation bar/problems panel.
 - `lib/store.ts` (zustand): spec, revision, catalog map, selection, derived analysis (memoized
   IR + validation run client-side), command dispatch with server reconciliation.
+- `components/studio/`: the robot stage used on the landing page and Overview. Its facts and figures come from the IR
+  and the validation report, never from hand-written copy. Colours are CSS variables in `app/globals.css`; the orange
+  `hot` colour is reserved for what is live, selected or next.
 - Editors are thin: they translate UI gestures into commands and render the IR.
 
 ## 8. Backend architecture
@@ -227,7 +230,8 @@ merge(files, existingProjectFiles)                # ownership-aware
 - **Ownership:** `GENERATED` files are rewritten on every generation and read-only in the editor
   (an engineer can take ownership, after which RoboForge never touches it again). `USER` files are
   created once. `MIXED` files contain `ROBOFORGE:USER-BEGIN <id>` / `USER-END` protected regions that
-  survive regeneration.
+  survive regeneration. If a region disappears (its behavior node was removed or renamed, or the target was turned
+  off), the code in it is kept as a user-owned file under `recovered/`.
 - **Behavior compiles to fibers:** each event (start, timer, state-enter, e-stop) and each branch of a
   Sequence/Parallel node becomes a cooperative fiber with its own program counter. Delays never
   block; a per-tick step budget prevents runaway loops. The same IR is emitted as C++ and Python.

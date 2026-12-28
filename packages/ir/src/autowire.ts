@@ -50,7 +50,7 @@ export function planAutoWire(spec: RobotSpec, catalog: Catalog, componentId: str
   const isController = rc === ctrl;
 
   for (const pin of rc.def.pins) {
-    if (!isFree(rc, pin.name) || pin.optional) continue;
+    if (!isFree(rc, pin.name) || (pin.optional && !needsShutdownPin(hw, rc, pin))) continue;
     const label = `${rc.instance.name}.${pin.name}`;
 
     if (pin.type === "ground") {
@@ -85,6 +85,11 @@ export function planAutoWire(spec: RobotSpec, catalog: Catalog, componentId: str
     else connect(pin.name, { componentId: ctrl.instance.id, pin: target }, `${label} → ${ctrl.instance.name}.${target} (${fn})`);
   }
   return plan;
+}
+
+/** VL53L0X sensors all boot at 0x29; with several, XSHUT is what lets firmware address them one by one. */
+function needsShutdownPin(hw: HardwareIR, rc: ResolvedComponent, pin: PinDef): boolean {
+  return rc.def.driver === "vl53l0x" && pin.name === "XSHUT" && hw.components.some((c) => c !== rc && c.def.driver === "vl53l0x");
 }
 
 function findGround(hw: HardwareIR, rc: ResolvedComponent): { componentId: string; pin: string } | undefined {
@@ -189,7 +194,12 @@ function pickControllerPin(
     if (def) return fn === "can_tx" ? def.tx : def.rx;
   }
   if (fn === "uart_tx" || fn === "uart_rx") {
-    const def = info?.defaultBuses.uart?.find((d) => free(d.tx) && free(d.rx));
+    // The partner of a pin claimed a moment ago comes first, so TX and RX land on the same UART.
+    const pairs = info?.defaultBuses.uart ?? [];
+    const wasClaimed = (pin: string) => claimed.has(`${ctrl.instance.id}:${pin}`);
+    const def =
+      pairs.find((d) => (fn === "uart_tx" ? free(d.tx) && wasClaimed(d.rx) : free(d.rx) && wasClaimed(d.tx))) ??
+      pairs.find((d) => free(d.tx) && free(d.rx));
     if (def) return fn === "uart_tx" ? def.tx : def.rx;
   }
 

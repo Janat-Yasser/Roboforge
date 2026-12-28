@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import "server-only";
 import { NextResponse } from "next/server";
-import { ZodError, type z, type ZodTypeAny } from "zod";
+import { ZodError, type z, type ZodType } from "zod";
 import { CommandError } from "@roboforge/spec";
 
 export class ApiError extends Error {
@@ -50,8 +50,32 @@ export function errorResponse(e: unknown): Response {
   if (e instanceof CommandError) {
     return NextResponse.json({ error: { code: e.code, message: e.message, details: { commandIndex: e.commandIndex } } }, { status: 422 });
   }
+  // 22P05 / 22021: text Postgres cannot store, such as a NUL character.
+  if (["22P05", "22021"].includes(pgErrorCode(e) ?? "")) {
+    return NextResponse.json({ error: { code: "INVALID_REQUEST", message: "The request contains characters that cannot be stored." } }, { status: 400 });
+  }
   console.error("[api] unhandled error", e);
   return NextResponse.json({ error: { code: "INTERNAL", message: "Internal server error." } }, { status: 500 });
+}
+
+/** SQLSTATE of a database error, looking through the ORM's wrapper. */
+export function pgErrorCode(e: unknown): string | undefined {
+  for (let x = e; x instanceof Error; x = x.cause) {
+    const code = (x as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return undefined;
+}
+
+export const UNIQUE_VIOLATION = "23505";
+
+/** Decodes the segments of a catch-all path parameter. */
+export function filePathParam(segments: string[]): string {
+  try {
+    return segments.map(decodeURIComponent).join("/");
+  } catch {
+    throw new ApiError(400, "INVALID_PATH", "Invalid file path.");
+  }
 }
 
 /** Throws a 429 when a rate limit is exceeded. */
@@ -63,10 +87,30 @@ export function enforce(result: { ok: boolean; retryAfterSec: number }, what = "
   }
 }
 
-export async function body<S extends ZodTypeAny>(req: Request, schema: S): Promise<z.infer<S>> {
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+async function readLimited(req: Request): Promise<string> {
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks).toString("utf8");
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new ApiError(413, "BODY_TOO_LARGE", `Request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB.`);
+    }
+    chunks.push(value);
+  }
+}
+
+export async function body<S extends ZodType>(req: Request, schema: S): Promise<z.infer<S>> {
+  const text = await readLimited(req);
   let raw: unknown;
   try {
-    raw = await req.json();
+    raw = JSON.parse(text);
   } catch {
     throw new ApiError(400, "INVALID_JSON", "Request body must be JSON.");
   }

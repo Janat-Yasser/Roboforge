@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Lock, X } from "lucide-react";
+import { X } from "lucide-react";
 import { create } from "zustand";
 
 interface GateState {
@@ -31,21 +31,17 @@ export function SignInGate() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 320, damping: 26 }}
-            className="card relative w-full max-w-md overflow-hidden p-7 text-center shadow-[var(--rf-shadow-lg)]"
+            className="card relative w-full max-w-md overflow-hidden p-8 shadow-[var(--rf-shadow-lg)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="pointer-events-none absolute -top-24 left-1/2 size-56 -translate-x-1/2 rounded-full bg-accent/25 blur-3xl" />
             <button className="absolute right-3 top-3 rounded-md p-1 text-muted hover:bg-raised hover:text-fg" onClick={close} aria-label="Close"><X className="size-4" /></button>
-            <div className="relative mx-auto grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-accent to-accent-2 text-white shadow-lg">
-              <Lock className="size-6" />
-            </div>
-            <h2 className="display relative mt-5 text-[34px]">Create a free account to {reason}</h2>
+            <h2 className="display relative pr-8 text-[32px]">Create a free account to {reason}</h2>
             <p className="relative mt-2 text-[14px] text-muted">
-              The demo lets you explore everything in your browser. Saving projects, generating code, running builds and exporting need an account — it takes 20 seconds.
+              The demo runs entirely in this tab. Saving, generating files, building and exporting need somewhere to keep your work.
             </p>
             <div className="relative mt-6 flex flex-col gap-2">
-              <Link href="/signup" className="btn btn-primary btn-lg w-full">Create free account</Link>
-              <Link href="/login" className="btn btn-lg w-full">I already have an account</Link>
+              <Link href="/signup" className="btn-ink w-full">Create a free account</Link>
+              <Link href="/login" className="btn-line w-full">I already have an account</Link>
             </div>
           </motion.div>
         </motion.div>

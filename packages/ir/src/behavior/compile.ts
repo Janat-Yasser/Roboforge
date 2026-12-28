@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import {
+  oneLine,
   outputPorts,
   type BehaviorGraph,
   type BehaviorNode,
@@ -10,6 +11,10 @@ import type { HardwareIR, ResolvedComponent } from "../types";
 import { PC_END, type BehaviorIR, type CompiledNode, type FiberIR, type FiberTrigger, type OpIR, type OperandIR } from "./types";
 
 const STEP_BUDGET = 32;
+/** Generated firmware stores fiber indices in int8_t. */
+const MAX_FIBERS = 127;
+/** Generated firmware compares times as signed 32-bit milliseconds (about 24 days). */
+const MAX_MS = 2 ** 31 - 1;
 
 interface CompileResult {
   ir: BehaviorIR;
@@ -44,7 +49,7 @@ export function compileBehavior(graph: BehaviorGraph, hw: HardwareIR): CompileRe
   const states = new Set(graph.states);
   const comp = (id: string) => hw.byId.get(id);
   const name = (id: string) => comp(id)?.instance.name ?? id;
-  const title = (n: BehaviorNode) => n.label ?? n.kind;
+  const title = (n: BehaviorNode) => oneLine(n.label ?? "") || n.kind;
 
   const checkVar = (n: BehaviorNode, v: string) => {
     if (!variables.has(v)) err("BEHAVIOR_UNDECLARED_VARIABLE", `'${title(n)}' uses undeclared variable '${v}'.`, [n.id], { hint: "Declare it in the Variables panel." });
@@ -105,6 +110,12 @@ export function compileBehavior(graph: BehaviorGraph, hw: HardwareIR): CompileRe
       case "event.state_enter":
         if (!states.has(n.params.state)) err("BEHAVIOR_UNKNOWN_STATE", `State '${n.params.state}' is not declared.`, [n.id]);
         break;
+      case "delay":
+      case "event.timer": {
+        const ms = n.kind === "delay" ? n.params.ms : n.params.periodMs;
+        if (ms > MAX_MS) err("BEHAVIOR_DURATION_TOO_LONG", `'${title(n)}' lasts ${ms} ms; the longest supported duration is ${MAX_MS} ms (about 24 days).`, [n.id]);
+        break;
+      }
       case "event.estop":
         requireKind(n, n.params.componentId, (rc) => rc.def.sensor?.kind === "switch", "a switch input");
         break;
@@ -156,7 +167,7 @@ export function compileBehavior(graph: BehaviorGraph, hw: HardwareIR): CompileRe
       default: continue;
     }
     if (!entry) diags.push({ severity: "info", category: "software", code: "BEHAVIOR_EMPTY_EVENT", message: `Event '${title(ev)}' has nothing connected.`, nodeIds: [ev.id], source: "behavior-compiler" });
-    addFiber(trigger, entry, ev.label ?? ev.kind.replace("event.", ""), ev.id);
+    addFiber(trigger, entry, oneLine(ev.label ?? "") || ev.kind.replace("event.", ""), ev.id);
   }
 
   // Child fibers for sequence/parallel branches (may discover further sequences — iterate).
@@ -176,6 +187,55 @@ export function compileBehavior(graph: BehaviorGraph, hw: HardwareIR): CompileRe
       if (!target) warn("BEHAVIOR_EMPTY_BRANCH", `'${title(n)}' port '${port}' is not connected.`, [n.id]);
     }
     childFibers.set(n.id, children);
+  }
+
+  if (fibers.length > MAX_FIBERS) {
+    err("BEHAVIOR_TOO_MANY_FIBERS", `The behavior needs ${fibers.length} fibers (events plus Sequence/Parallel branches); the runtime supports ${MAX_FIBERS}.`, []);
+  }
+
+  // --- Sequence/Parallel nodes entered twice at once -------------------------------------------
+  // Each one owns a single set of branch fibers, so a second entry restarts the first mid-way.
+  const reachable = (startId: string | undefined): Set<string> => {
+    const seen = new Set<string>();
+    const stack = startId ? [startId] : [];
+    while (stack.length) {
+      const id = stack.pop()!;
+      const n = nodesById.get(id);
+      if (!n || seen.has(id)) continue;
+      seen.add(id);
+      for (const p of outputPorts(n)) {
+        const t = succ.get(`${id}:${p}`);
+        if (t) stack.push(t);
+      }
+    }
+    return seen;
+  };
+  const spawners = order.filter((n) => n.kind === "sequence" || n.kind === "parallel");
+  if (spawners.length) {
+    const byEvent = events.map((ev) => ({ ev, nodes: reachable(succ.get(`${ev.id}:next`)) }));
+    // Different states, and e-stop versus everything else, never run at the same time.
+    const exclusive = (a: BehaviorNode, b: BehaviorNode) =>
+      (a.kind === "event.estop") !== (b.kind === "event.estop") ||
+      (a.kind === "event.state_enter" && b.kind === "event.state_enter" && a.params.state !== b.params.state);
+    const branchReach = new Map(
+      spawners.map((n) => [n.id, outputPorts(n).filter((p) => p !== "done").map((p) => reachable(succ.get(`${n.id}:${p}`)))]),
+    );
+    for (const n of spawners) {
+      if (branchReach.get(n.id)!.some((s) => s.has(n.id))) {
+        warn("BEHAVIOR_RECURSIVE_BRANCH", `A branch of '${title(n)}' leads back into '${title(n)}', so it restarts itself and never finishes.`, [n.id], {
+          hint: "Loop from the 'done' port instead of from inside a branch.",
+        });
+        continue;
+      }
+      const users = byEvent.filter((e) => e.nodes.has(n.id)).map((e) => e.ev);
+      const twoEvents = users.some((a, i) => users.slice(i + 1).some((b) => !exclusive(a, b)));
+      const twoBranches = spawners.some((p) => p.kind === "parallel" && p !== n && branchReach.get(p.id)!.filter((s) => s.has(n.id)).length > 1);
+      if (twoEvents || twoBranches) {
+        warn("BEHAVIOR_SHARED_BRANCH", `'${title(n)}' can be started from several places at the same time; the second start restarts its branches.`, [n.id], {
+          hint: "Give each event or parallel branch its own copy of the node.",
+        });
+      }
+    }
   }
 
   // --- Unreachable nodes ---------------------------------------------------------------------
@@ -261,7 +321,7 @@ export function compileBehavior(graph: BehaviorGraph, hw: HardwareIR): CompileRe
   const nodes: CompiledNode[] = [];
   for (const n of order) {
     const op = lower(n);
-    if (op) nodes.push({ pc: pcOf.get(n.id)!, nodeId: n.id, title: n.label ?? defaultTitle(n), op });
+    if (op) nodes.push({ pc: pcOf.get(n.id)!, nodeId: n.id, title: oneLine(n.label ?? "") || defaultTitle(n), op });
   }
 
   const estopComponentIds = [

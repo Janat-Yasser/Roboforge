@@ -23,7 +23,7 @@ export function createLimiter(now: () => number = Date.now) {
   const hits = new Map<string, { count: number; resetAt: number }>();
   let lastSweep = now();
 
-  return function check(key: string, limit: Limit): LimitResult {
+  function check(key: string, limit: Limit): LimitResult {
     const t = now();
     if (t - lastSweep > 60_000) {
       for (const [k, v] of hits) if (v.resetAt <= t) hits.delete(k);
@@ -37,13 +37,20 @@ export function createLimiter(now: () => number = Date.now) {
     entry.count++;
     const ok = entry.count <= limit.max;
     return { ok, remaining: Math.max(0, limit.max - entry.count), retryAfterSec: ok ? 0 : Math.ceil((entry.resetAt - t) / 1000) };
-  };
+  }
+  /** Forgets a key, e.g. failed sign-ins after a successful one. */
+  check.reset = (key: string): void => void hits.delete(key);
+  return check;
 }
 
-/** Best-effort client IP (trusts the first X-Forwarded-For hop set by your proxy). */
-export function clientIp(req: Request): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]!.trim();
+/**
+ * Client IP from X-Forwarded-For. Each proxy appends the address it saw, so only the last
+ * TRUSTED_PROXY_HOPS entries (default 1) are trustworthy; anything before them is whatever the
+ * client chose to send and must not pick the rate-limit bucket.
+ */
+export function clientIp(req: Request, hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 1)): string {
+  const chain = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (chain.length) return chain[Math.max(0, chain.length - Math.max(1, hops))]!;
   return req.headers.get("x-real-ip") ?? "local";
 }
 
@@ -51,6 +58,7 @@ export const LIMITS = {
   login: { max: 10, windowMs: 15 * 60_000 } satisfies Limit,
   loginPerEmail: { max: 5, windowMs: 15 * 60_000 } satisfies Limit,
   signup: { max: 5, windowMs: 60 * 60_000 } satisfies Limit,
+  build: { max: Number(process.env.BUILD_HOURLY_LIMIT ?? 60), windowMs: 60 * 60_000 } satisfies Limit,
   assistant: { max: Number(process.env.ASSISTANT_HOURLY_LIMIT ?? 30), windowMs: 60 * 60_000 } satisfies Limit,
 };
 

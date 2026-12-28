@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import type { PinDef } from "@roboforge/spec";
-import type { HardwareIR, Net, ResolvedComponent } from "@roboforge/ir";
+import type { HardwareIR, Net } from "@roboforge/ir";
 
 export const nameOf = (hw: HardwareIR, id: string) => hw.byId.get(id)?.instance.name ?? id;
 
@@ -16,16 +15,8 @@ export function isConnected(hw: HardwareIR, componentId: string, pin: string): b
   return hw.netByPin.has(`${componentId}:${pin}`);
 }
 
-export function pinsOfType(rc: ResolvedComponent, ...types: PinDef["type"][]): PinDef[] {
-  return rc.def.pins.filter((p) => types.includes(p.type));
-}
-
 /** Voltage present on a power net (first source), if any. */
 export function netVoltage(hw: HardwareIR, net: Net | undefined): number | undefined {
   if (!net) return undefined;
   return hw.power.find((p) => p.netId === net.id)?.voltage;
-}
-
-export function netConnectionIds(hw: HardwareIR, componentId: string, pin: string): string[] {
-  return netOf(hw, componentId, pin)?.connectionIds ?? [];
 }

@@ -164,7 +164,7 @@ export const ControllerInfo = z.object({
       can: z.array(z.object({ bus: z.string(), tx: z.string(), rx: z.string() })).optional(),
       uart: z.array(z.object({ bus: z.string(), tx: z.string(), rx: z.string() })).optional(),
     })
-    .default({}),
+    .prefault({}),
   /** Hardware peripheral instances available. */
   peripherals: z
     .object({
@@ -173,7 +173,7 @@ export const ControllerInfo = z.object({
       can: z.array(z.string()).default([]),
       spi: z.array(z.string()).default([]),
     })
-    .default({}),
+    .prefault({}),
   /** Max total current the board can source from its GPIOs. */
   maxPinCurrentMa: z.number().optional(),
 });
@@ -253,7 +253,7 @@ export const ComponentDefinition = z.object({
   category: ComponentCategory,
   description: z.string(),
   tags: z.array(z.string()).default([]),
-  datasheetUrl: z.string().url().optional(),
+  datasheetUrl: z.url().optional(),
   interfaces: z.array(z.string()).default([]),
   electrical: z
     .object({
@@ -264,7 +264,7 @@ export const ComponentDefinition = z.object({
       /** Logic high level equals the voltage on this power pin (boards with pull-ups to VIN). */
       logicFollowsSupplyPin: z.string().optional(),
     })
-    .default({}),
+    .prefault({}),
   pins: z.array(PinDef).min(1),
   controller: ControllerInfo.optional(),
   driverChannels: z.array(DriverChannel).optional(),

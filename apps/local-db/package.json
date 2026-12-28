@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Zero-install local PostgreSQL (PGlite over the Postgres wire protocol) for development.",
   "scripts": {
-    "start": "tsx src/index.ts"
+    "start": "tsx --env-file-if-exists=../../.env src/index.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

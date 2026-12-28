@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/.next
+.data
+**/.data
+.env
+.env.*
+*.log
+apps/web/public/monaco
+apps/web/out-static
+apps/.web-static
+e2e/screenshots

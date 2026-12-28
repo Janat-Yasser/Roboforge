@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { z } from "zod";
+import { TEMPLATE_IDS } from "@roboforge/ir";
 import { requireUser } from "@/server/auth";
 import { body, route } from "@/server/http";
 import { createProject, listProjects } from "@/server/services/projects";
@@ -7,7 +8,7 @@ import { createProject, listProjects } from "@/server/services/projects";
 const Input = z.object({
   name: z.string().min(1).max(80),
   description: z.string().max(500).optional(),
-  template: z.enum(["blank", "obstacle-avoider"]).default("blank"),
+  template: z.enum(TEMPLATE_IDS).default("blank"),
 });
 
 export const GET = route(async () => ({ projects: await listProjects(await requireUser()) }));

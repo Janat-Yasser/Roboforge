@@ -20,6 +20,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useTheme } from "next-themes";
 import { newId, toIdentifier, type ComponentDefinition, type Severity } from "@roboforge/spec";
+import { keepMeasured } from "@/lib/flow";
 import { useAnalysis, useProject } from "@/lib/store";
 import { ComponentNode, type ComponentFlowNode } from "./component-node";
 import { CATEGORY_COLOR, SIGNAL_COLOR, signalClass } from "./pin-style";
@@ -127,7 +128,7 @@ function CanvasInner() {
 
   const [nodes, setNodes] = useState<ComponentFlowNode[]>(derived.nodes);
   const [edges, setEdges] = useState<Edge[]>(derived.edges);
-  useEffect(() => setNodes(derived.nodes), [derived.nodes]);
+  useEffect(() => setNodes((current) => keepMeasured(derived.nodes, current)), [derived.nodes]);
   useEffect(() => setEdges(derived.edges), [derived.edges]);
 
   const onNodesChange = useCallback((changes: NodeChange<ComponentFlowNode>[]) => {

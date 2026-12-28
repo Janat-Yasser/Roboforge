@@ -15,8 +15,20 @@ describe("rate limiter", () => {
     expect(check("k", L).ok).toBe(true);
   });
 
-  it("reads the client IP from proxy headers", () => {
-    expect(clientIp(new Request("http://x", { headers: { "x-forwarded-for": "1.2.3.4, 10.0.0.1" } }))).toBe("1.2.3.4");
+  it("forgets a key on reset", () => {
+    const check = createLimiter(() => 0);
+    const L = { max: 1, windowMs: 1000 };
+    check("k", L);
+    expect(check("k", L).ok).toBe(false);
+    check.reset("k");
+    expect(check("k", L).ok).toBe(true);
+  });
+
+  it("uses the address the trusted proxy saw, not one the client made up", () => {
+    const req = new Request("http://x", { headers: { "x-forwarded-for": "6.6.6.6, 1.2.3.4, 10.0.0.1" } });
+    expect(clientIp(req, 1)).toBe("10.0.0.1");
+    expect(clientIp(req, 2)).toBe("1.2.3.4");
+    expect(clientIp(req, 9)).toBe("6.6.6.6");
     expect(clientIp(new Request("http://x"))).toBe("local");
   });
 });

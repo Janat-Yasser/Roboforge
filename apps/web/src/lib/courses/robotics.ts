@@ -8,8 +8,7 @@ export const ROBOTICS: Module = {
   tagline: "What robots are and how they work",
   description:
     "Meet the building blocks every robot shares — sensors, a brain and actuators — learn how robots perceive and move, how the sense–think–act loop and feedback control work, and design a complete obstacle-avoiding rover.",
-  color: "#1e6bff",
-  dark: "#0b4fd6",
+  color: "var(--rf-module)",
   photo: "pepper",
   outcomes: [
     "Explain what makes a machine a robot, and classify real robots",

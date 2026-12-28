@@ -3,9 +3,9 @@ import "server-only";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb, memberships, organizations, sessions, users } from "@roboforge/db";
-import { ApiError, unauthorized } from "./http";
+import { ApiError, pgErrorCode, UNIQUE_VIOLATION, unauthorized } from "./http";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
@@ -38,6 +38,7 @@ export interface SessionUser {
 export async function createSession(userId: string): Promise<void> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  await getDb().delete(sessions).where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())));
   await getDb().insert(sessions).values({ id: hashToken(token), userId, expiresAt });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -85,7 +86,8 @@ export async function signUp(input: { email: string; name: string; password: str
   const db = getDb();
   const email = input.email.trim().toLowerCase();
   const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (exists) throw new ApiError(409, "EMAIL_TAKEN", "An account with this email already exists.");
+  const taken = () => new ApiError(409, "EMAIL_TAKEN", "An account with this email already exists.");
+  if (exists) throw taken();
   const passwordHash = await hashPassword(input.password);
   return db.transaction(async (tx) => {
     const [u] = await tx.insert(users).values({ email, name: input.name.trim(), passwordHash }).returning({ id: users.id });
@@ -95,6 +97,9 @@ export async function signUp(input: { email: string; name: string; password: str
       .returning({ id: organizations.id });
     await tx.insert(memberships).values({ userId: u!.id, orgId: o!.id, role: "owner" });
     return u!.id;
+  }).catch((e) => {
+    // Two sign-ups with the same address at the same moment: the loser gets the normal answer.
+    throw pgErrorCode(e) === UNIQUE_VIOLATION ? taken() : e;
   });
 }
 

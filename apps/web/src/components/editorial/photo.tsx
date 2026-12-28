@@ -31,7 +31,7 @@ export function Photo({ photo, className, aspect, parallax = 0, reveal = false, 
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], [`-${parallax}%`, `${parallax}%`]);
   const frame = (
-    <div ref={ref} className={clsx("relative overflow-hidden", aspect, !caption && className)} style={{ backgroundColor: info.tone }}>
+    <div ref={ref} className={clsx("relative overflow-hidden", aspect, !caption && className)} style={{ backgroundColor: "#324757" }}>
       <motion.div className="absolute inset-0" style={parallax ? { y, scale: 1 + (parallax * 2.2) / 100 } : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -45,9 +45,10 @@ export function Photo({ photo, className, aspect, parallax = 0, reveal = false, 
           ref={(el) => {
             if (el?.complete && el.naturalWidth) setLoaded(true);
           }}
-          className={clsx("h-full w-full object-cover transition-[opacity,filter,transform] duration-[1200ms] ease-out", loaded ? "opacity-100 blur-0" : "opacity-0 blur-md", imgClassName)}
+          className={clsx("h-full w-full object-cover grayscale contrast-[1.08] transition-[opacity,filter,transform] duration-[1200ms] ease-out", loaded ? "opacity-100 blur-0" : "opacity-0 blur-md", imgClassName)}
         />
       </motion.div>
+      <div className="absolute inset-0 bg-[#4f7086] mix-blend-color opacity-80" />
       {reveal && (
         <motion.div
           aria-hidden

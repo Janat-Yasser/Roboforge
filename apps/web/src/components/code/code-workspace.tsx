@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, FileCode2, FolderClosed, Lock, Save, Search,
 import { parseRegions } from "@roboforge/codegen";
 import { api } from "@/lib/api";
 import { useProject } from "@/lib/store";
+import { defineEditorThemes, editorTheme } from "@/lib/monaco";
 import { toast } from "@/lib/toast";
 
 loader.config({ paths: { vs: "/monaco/vs" } });
@@ -135,8 +136,8 @@ export function CodeWorkspace() {
   tabsRef.current = tabs;
 
   useEffect(() => {
-    refresh();
-    const h = () => refresh();
+    const h = () => void refresh().catch((e) => toast.error((e as Error).message));
+    h();
     window.addEventListener("roboforge:files-changed", h);
     return () => window.removeEventListener("roboforge:files-changed", h);
   }, [refresh]);
@@ -164,9 +165,14 @@ export function CodeWorkspace() {
       setActive(f.path);
       return;
     }
-    const r = await api<{ file: { content: string; ownership: Ownership } }>(`/api/projects/${projectId}/files/${f.path.split("/").map(encodeURIComponent).join("/")}`);
-    setTabs((ts) => [...ts, { path: f.path, ownership: r.file.ownership, saved: r.file.content, content: r.file.content }]);
-    setActive(f.path);
+    try {
+      const r = await api<{ file: { content: string; ownership: Ownership } }>(`/api/projects/${projectId}/files/${f.path.split("/").map(encodeURIComponent).join("/")}`);
+      // A double click asks twice: open one tab.
+      setTabs((ts) => (ts.some((t) => t.path === f.path) ? ts : [...ts, { path: f.path, ownership: r.file.ownership, saved: r.file.content, content: r.file.content }]));
+      setActive(f.path);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   function closeTab(path: string) {
@@ -194,7 +200,12 @@ export function CodeWorkspace() {
   async function takeOwnership() {
     if (!tab) return;
     if (!confirm(`Take ownership of ${tab.path}?\n\nRoboForge will stop regenerating this file. Changes to the Robot Specification will no longer be reflected in it.`)) return;
-    await api(`/api/projects/${projectId}/ownership`, { method: "POST", json: { path: tab.path, ownership: "user" } });
+    try {
+      await api(`/api/projects/${projectId}/ownership`, { method: "POST", json: { path: tab.path, ownership: "user" } });
+    } catch (e) {
+      toast.error((e as Error).message);
+      return;
+    }
     setTabs((ts) => ts.map((x) => (x.path === tab.path ? { ...x, ownership: "user" } : x)));
     setFiles((fs) => fs?.map((f) => (f.path === tab.path ? { ...f, ownership: "user" } : f)) ?? fs);
     toast.ok("You now own this file.");
@@ -235,11 +246,15 @@ export function CodeWorkspace() {
   }, [tab, buildMarkers]);
 
   useEffect(() => {
+    let current = true;
     const t = setTimeout(() => {
       if (q.trim().length < 2) return setMatches([]);
-      api<{ matches: typeof matches }>(`/api/projects/${projectId}/search?q=${encodeURIComponent(q)}`).then((r) => setMatches(r.matches));
+      api<{ matches: typeof matches }>(`/api/projects/${projectId}/search?q=${encodeURIComponent(q)}`).then((r) => current && setMatches(r.matches)).catch(() => {});
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
   }, [q, projectId]);
 
   const tree = useMemo(() => (files ? buildTree(files) : null), [files]);
@@ -324,7 +339,7 @@ export function CodeWorkspace() {
             </div>
             <div className="min-h-0 flex-1">
               <Editor
-                theme={resolvedTheme === "light" ? "vs" : "vs-dark"}
+                beforeMount={defineEditorThemes} theme={editorTheme(resolvedTheme)}
                 path={tab.path}
                 language={language(tab.path)}
                 value={tab.content}

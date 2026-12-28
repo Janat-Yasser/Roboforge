@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useTheme } from "next-themes";
 import Editor, { loader } from "@monaco-editor/react";
 import { Check, RotateCcw } from "lucide-react";
 import { parseSpecYaml, specToYaml, type DriveConfig } from "@roboforge/spec";
 import { useAnalysis, useProject } from "@/lib/store";
+import { defineEditorThemes, editorTheme } from "@/lib/monaco";
 import { toast } from "@/lib/toast";
 import { CommitInput } from "@/components/hardware/properties-panel";
 
@@ -15,6 +17,7 @@ export default function RobotPage() {
   const catalog = useProject((s) => s.catalog);
   const dispatch = useProject((s) => s.dispatch);
   const analysis = useAnalysis();
+  const { resolvedTheme } = useTheme();
   const yaml = useMemo(() => specToYaml(spec), [spec]);
   const [draft, setDraft] = useState(yaml);
   const [errors, setErrors] = useState<{ path: string; message: string }[]>([]);
@@ -37,7 +40,7 @@ export default function RobotPage() {
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="w-[420px] shrink-0 space-y-5 overflow-auto border-r border-border bg-panel p-4">
+      <aside className="w-[420px] shrink-0 space-y-5 overflow-auto border-r border-border bg-panel p-4">
         <section className="space-y-3">
           <h2 className="label">Robot</h2>
           <div>
@@ -119,11 +122,11 @@ export default function RobotPage() {
             </>
           )}
         </section>
-      </div>
+      </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="panel-title">
-          robot.yaml — Robot Specification (source of truth)
+          robot.yaml, the source of truth
           <div className="flex gap-1.5 normal-case">
             <button className="btn" onClick={() => { setDraft(yaml); setErrors([]); }} disabled={draft === yaml}><RotateCcw className="size-3.5" /> Revert</button>
             <button className="btn btn-primary" onClick={applyYaml} disabled={draft === yaml}><Check className="size-3.5" /> Apply</button>
@@ -135,7 +138,7 @@ export default function RobotPage() {
           </div>
         )}
         <div className="min-h-0 flex-1">
-          <Editor theme="vs-dark" language="yaml" value={draft} onChange={(v) => setDraft(v ?? "")} options={{ fontSize: 12.5, minimap: { enabled: false }, scrollBeyondLastLine: false, tabSize: 2 }} />
+          <Editor beforeMount={defineEditorThemes} theme={editorTheme(resolvedTheme)} language="yaml" value={draft} onChange={(v) => setDraft(v ?? "")} options={{ fontSize: 12.5, minimap: { enabled: false }, scrollBeyondLastLine: false, tabSize: 2 }} />
         </div>
       </div>
     </div>

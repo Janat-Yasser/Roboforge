@@ -49,7 +49,6 @@ export interface Module {
   tagline: string;
   description: string;
   color: string;
-  dark: string;
   photo: PhotoKey;
   outcomes: string[];
   lessons: Lesson[];

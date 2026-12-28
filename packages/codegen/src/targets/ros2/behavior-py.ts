@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { PC_END, type BehaviorIR, type CompiledNode, type OperandIR, type RobotIR } from "@roboforge/ir";
+import { oneLine } from "@roboforge/spec";
 import { CodeWriter, GENERATED_BANNER_PY, pyFloat } from "../../util/text";
 
 export type PyHal = "motor" | "distance" | "imu" | "switch" | "servo" | "lidar";
@@ -257,7 +258,7 @@ export function emitBehaviorPy(ir: RobotIR, devices: PyDevice[]): string {
 
 function emitPyNode(w: CodeWriter, n: CompiledNode): void {
   const op = n.op;
-  w.block(`elif pc == ${n.pc}:  # ${n.title} [${n.nodeId}]`, () => {
+  w.block(`elif pc == ${n.pc}:  # ${n.title} [${oneLine(n.nodeId)}]`, () => {
     switch (op.op) {
       case "sensor_read": {
         if (op.sensorKind === "distance") w.line(`value = r.${op.component}.read_distance_m()`);

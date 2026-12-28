@@ -32,13 +32,18 @@ export function LibraryPanel() {
   const select = useProject((s) => s.select);
 
   useEffect(() => {
+    let current = true;
     const t = setTimeout(() => {
       api<{ components: ComponentDefinition[] }>(`/api/components?q=${encodeURIComponent(q)}&category=${category}`).then((r) => {
+        if (!current) return; // a newer search is on its way
         setItems(r.components);
         addDefinitions(r.components);
-      });
+      }).catch(() => {});
     }, 150);
-    return () => clearTimeout(t);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
   }, [q, category, addDefinitions]);
 
   function add(def: ComponentDefinition) {

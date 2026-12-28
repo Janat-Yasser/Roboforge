@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import { specToYaml } from "@roboforge/spec";
+import { aggregateBom } from "./bom";
+import { oneLine, specToYaml } from "@roboforge/spec";
 import { summarizeIR, type RobotIR } from "@roboforge/ir";
 import type { GeneratedFile, GenerationContext, TargetGenerator } from "../../types";
 import { hex2 } from "../../util/text";
@@ -66,27 +67,6 @@ export const commonTarget: TargetGenerator = {
 };
 
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
-
-function aggregateBom(ir: RobotIR) {
-  const map = new Map<string, { catalogId: string; version: string; name: string; manufacturer: string; category: string; quantity: number; designators: string[]; datasheet?: string }>();
-  for (const rc of ir.hardware.components) {
-    const key = `${rc.def.id}@${rc.def.version}`;
-    const e = map.get(key) ?? {
-      catalogId: rc.def.id,
-      version: rc.def.version,
-      name: rc.def.name,
-      manufacturer: rc.def.manufacturer,
-      category: rc.def.category,
-      quantity: 0,
-      designators: [],
-      ...(rc.def.datasheetUrl ? { datasheet: rc.def.datasheetUrl } : {}),
-    };
-    e.quantity++;
-    e.designators.push(rc.instance.name);
-    map.set(key, e);
-  }
-  return [...map.values()].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
-}
 
 function table(headers: string[], rows: (string | number | undefined)[][]): string {
   const esc = (v: string | number | undefined) => String(v ?? "").replace(/\|/g, "\\|");
@@ -159,7 +139,7 @@ function emitBehaviorDoc(ir: RobotIR): string {
   lines.push("## Graph", "", "```mermaid", "flowchart TD");
   const nm = (id: string) => ir.hardware.byId.get(id)?.instance.name ?? id;
   for (const n of b.nodes) {
-    const title = (n.label ?? n.kind).replace(/"/g, "'");
+    const title = (oneLine(n.label ?? "") || n.kind).replace(/"/g, "'");
     let detail = "";
     if (n.kind === "sensor.read") detail = `${nm(n.params.componentId)}.${n.params.channel} → ${n.params.variable}`;
     if (n.kind === "delay") detail = `${n.params.ms} ms`;
@@ -254,6 +234,8 @@ Tests: \`colcon test --packages-select ${r}_control\` (plain pytest, no ROS need
 | generated | Rewritten on every generation. Change the spec instead, or *take ownership* in RoboForge. |
 | mixed | Generated, but code between \`ROBOFORGE:USER-BEGIN <id>\` and \`ROBOFORGE:USER-END <id>\` is yours and is preserved. |
 | user | Created once, never overwritten (e.g. \`firmware/test/test_custom/\`). |
+
+If a user region disappears (say you delete its *Call Function* node), its code moves to \`recovered/\`.
 
 The per-file ownership is recorded in \`.roboforge/manifest.json\`.
 `;

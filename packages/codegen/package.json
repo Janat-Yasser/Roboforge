@@ -13,8 +13,7 @@
     "@roboforge/spec": "workspace:*",
     "@roboforge/ir": "workspace:*",
     "@roboforge/validation": "workspace:*",
-    "jszip": "^3.10.1",
-    "yaml": "^2.6.1"
+    "jszip": "^3.10.1"
   },
   "devDependencies": {
     "@roboforge/catalog": "workspace:*"
