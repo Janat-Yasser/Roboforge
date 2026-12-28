@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 "use client";
-import { HardwareCanvas } from "@/components/hardware/hardware-canvas";
-import { PinoutPanel } from "@/components/hardware/pinout-panel";
-import { HardwarePropertiesPanel } from "@/components/hardware/properties-panel";
+import { HardwareCanvas } from "@/features/hardware/hardware-canvas";
+import { PinoutPanel } from "@/features/hardware/pinout-panel";
+import { HardwarePropertiesPanel } from "@/features/hardware/properties-panel";
 
 export default function WiringPage() {
   return (

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { notFound } from "next/navigation";
-import { LessonView } from "@/components/courses/lesson-view";
-import { MODULES, lessonBySlugs } from "@/lib/courses";
+import { LessonView } from "@/features/courses/lesson-view";
+import { MODULES, lessonBySlugs } from "@/features/courses/content";
 
 export function generateStaticParams() {
   return MODULES.flatMap((m) => m.lessons.map((l) => ({ module: m.slug, lesson: l.slug })));

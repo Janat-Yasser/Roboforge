@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { Logo, Wordmark } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { RobotPreview } from "@/components/robot3d";
+import { RobotPreview } from "@/features/robot3d";
 import { builtinCatalog } from "@/lib/demo";
 
 

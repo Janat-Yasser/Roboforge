@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { builtinCatalog } from "@roboforge/catalog";
-import { TEMPLATE_IDS } from "@roboforge/ir";
-import { diagnose, MISTAKES } from "../src/lib/broken";
-import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, standardResistors, wheelSpeed } from "../src/lib/calc";
-import { compareParts, magnitude, partSpecs } from "../src/lib/part-facts";
-import { ROBOTS } from "../src/lib/robots";
-import { traceOf } from "../src/lib/traces";
+import { CHALLENGES, TEMPLATE_IDS } from "@roboforge/ir";
+import { diagnose, MISTAKES } from "../src/features/checks/broken";
+import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, standardResistors, wheelSpeed } from "../src/features/calculators/calc";
+import { parseRecords } from "../src/features/challenges/challenge-records";
+import { compareParts, magnitude, partSpecs } from "../src/features/parts/part-facts";
+import { ROBOTS } from "../src/features/robots/robots";
+import { traceOf } from "../src/features/robots/traces";
 
 const part = (id: string) => builtinCatalog().get(id)!;
 
@@ -72,3 +73,11 @@ it("every example robot leaves a path in the room, and Bumble bumps", () => {
   for (const r of ROBOTS) expect(traceOf(r.slug).path.split("L").length, r.name).toBeGreaterThan(50);
   expect(traceOf("bumper-bot").bumps.length).toBeGreaterThan(0);
 });
+
+it("saved challenge results that are damaged are left out", () => {
+  const good = { score: { value: 12.5, unit: "s" }, robot: "Scout" };
+  expect(parseRecords(JSON.stringify({ corridor: good, vacuum: { score: 3 }, dark: null }))).toEqual({ corridor: good });
+  expect([parseRecords("{oops"), parseRecords("null"), parseRecords(null)]).toEqual([{}, {}, {}]);
+});
+
+it("the challenges page says the right number", () => expect(CHALLENGES).toHaveLength(7));

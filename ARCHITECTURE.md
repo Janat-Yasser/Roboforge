@@ -99,11 +99,18 @@ roboforge/
 │   └── db/           Drizzle schema, SQL migrations, seed, object storage
 ├── apps/
 │   ├── web/          Next.js IDE + API route handlers
-│   └── worker/       Build worker + sandbox runner
+│   ├── worker/       Build worker + sandbox runner
+│   └── local-db/     Postgres for development, nothing to install
 ├── infra/sandbox/    Toolchain images for sandboxed builds
+├── test/             Keeps the modules apart (who may import whom)
+├── e2e/              The whole product, clicked through in a browser
+├── CONTRIBUTING.md   Module map and branch rules
 ├── docker-compose.yml
 └── ARCHITECTURE.md
 ```
+
+Every module has a README that says what it owns. [CONTRIBUTING.md](CONTRIBUTING.md) maps them, and
+`test/modules.test.ts` fails when one imports something it should not.
 
 **ADR-4 Source-first internal packages.** Workspace packages export TypeScript source; Next.js
 transpiles them and the worker runs via `tsx`. One type system, no build step between packages.
@@ -192,10 +199,12 @@ with the server's authoritative result.
 
 - `app/(auth)` login/signup, `app/projects` list, `app/projects/[id]/…` IDE routes:
   overview, robot, hardware, wiring, behavior, code, build, docs.
-- `components/ide/` shell: top bar, navigation rail, properties panel, validation bar/problems panel.
+- `features/<name>/`: one folder per feature, with its components and its logic together. The list is in
+  [apps/web/README.md](apps/web/README.md). Code that several features share lives in `components/` and `lib/`.
+- `features/ide/` shell: top bar, navigation rail, properties panel, validation bar/problems panel.
 - `lib/store.ts` (zustand): spec, revision, catalog map, selection, derived analysis (memoized
   IR + validation run client-side), command dispatch with server reconciliation.
-- `components/studio/`: the robot stage used on the landing page and Overview. Its facts and figures come from the IR
+- `features/studio/`: the robot stage used on the landing page and Overview. Its facts and figures come from the IR
   and the validation report, never from hand-written copy. Colours are CSS variables in `app/globals.css`; the orange
   `hot` colour is reserved for what is live, selected or next.
 - Editors are thin: they translate UI gestures into commands and render the IR.

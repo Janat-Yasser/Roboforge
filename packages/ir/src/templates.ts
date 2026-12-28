@@ -33,7 +33,7 @@ export const TEMPLATES: { id: TemplateId; title: string; description: string }[]
   {
     id: "wall-follower",
     title: "Wall follower",
-    description: "ESP32 with a laser sensor ahead and an ultrasonic one on the right. Keeps the wall beside it at about 25 cm.",
+    description: "ESP32 with a laser sensor ahead and an ultrasonic one on the right. Keeps the wall beside it at about 18 cm.",
   },
 ];
 
@@ -227,7 +227,7 @@ function bumpAndTurn(ids: Record<string, string>): Command[] {
   ].sort(nodesFirst);
 }
 
-/** Drives while the way is clear. Blocked ahead: turns to the side with more room. Touching distance on one side: turns away from it. */
+/** Drives while the way is clear. Blocked ahead: turns to the side with more room. Touching distance on one side: curves away from it. */
 function turnToOpenSide(ids: Record<string, string>): Command[] {
   const go = steer(ids);
   const closer = (id: string, x: number, y: number, name: string, m: number) => node(id, x, y, { kind: "condition", label: `${name} < ${m} m?`, params: { left: { kind: "var", name }, op: "<", right: { kind: "const", value: m } } });
@@ -248,6 +248,9 @@ function turnToOpenSide(ids: Record<string, string>): Command[] {
     wait("n_wait_left", -400, 1120, 500),
     go("n_turn_right", -40, 980, "Turn right", 0.35, -0.35),
     wait("n_wait_right", -40, 1120, 500),
+    // Curves keep it moving: turning on the spot, it would swing between the two sides of a narrow gap.
+    go("n_veer_right", 560, 700, "Curve right", 0.45, 0.2),
+    go("n_veer_left", 560, 840, "Curve left", 0.2, 0.45),
     // Keep turning the same way until there is room ahead; choosing again each time would dither in corners.
     read("n_recheck_left", -400, 1260, "Look ahead again", ids.front!, "distance_m", "front"),
     closer("n_still_left", -400, 1400, "front", 0.45),
@@ -265,9 +268,11 @@ function turnToOpenSide(ids: Record<string, string>): Command[] {
       "n_read_right.error > n_fault",
       "n_blocked.true > n_compare",
       "n_blocked.false > n_near_left",
-      "n_near_left.true > n_turn_right",
+      "n_near_left.true > n_veer_right",
       "n_near_left.false > n_near_right",
-      "n_near_right.true > n_turn_left",
+      "n_veer_right > n_wait_drive",
+      "n_veer_left > n_wait_drive",
+      "n_near_right.true > n_veer_left",
       "n_near_right.false > n_drive",
       "n_compare.true > n_turn_left",
       "n_compare.false > n_turn_right",
@@ -306,9 +311,9 @@ function followRightWall(ids: Record<string, string>): Command[] {
     go("n_turn_left", -300, 700, "Turn left", -0.3, 0.3),
     wait("n_wait_turn", -300, 840, 150),
     node("n_searching", 420, 420, { kind: "condition", label: "Still searching?", params: than("found", "==", 0) }),
-    node("n_far", 160, 560, { kind: "condition", label: "wall > 0.28 m?", params: than("wall", ">", 0.28) }),
+    node("n_far", 160, 560, { kind: "condition", label: "wall > 0.21 m?", params: than("wall", ">", 0.21) }),
     go("n_closer", -40, 700, "Curve closer", 0.4, 0.22),
-    node("n_near", 340, 700, { kind: "condition", label: "wall < 0.2 m?", params: than("wall", "<", 0.2) }),
+    node("n_near", 340, 700, { kind: "condition", label: "wall < 0.14 m?", params: than("wall", "<", 0.14) }),
     go("n_away", 180, 840, "Curve away", 0.22, 0.4),
     go("n_straight", 500, 840, "Straight on", 0.4, 0.4),
     wait("n_wait", 180, 1000, 50),

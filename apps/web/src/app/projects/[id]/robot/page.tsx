@@ -8,7 +8,7 @@ import { parseSpecYaml, specToYaml, type DriveConfig } from "@roboforge/spec";
 import { useAnalysis, useProject } from "@/lib/store";
 import { defineEditorThemes, editorTheme } from "@/lib/monaco";
 import { toast } from "@/lib/toast";
-import { CommitInput } from "@/components/hardware/properties-panel";
+import { CommitInput } from "@/features/hardware/properties-panel";
 
 loader.config({ paths: { vs: "/monaco/vs" } });
 

@@ -116,7 +116,7 @@ Robot Specification (robot.yaml)  →  Robot IR  →  Validation  →  Code gene
  Hardware · Wiring · Behavior editors · YAML · AI assistant   (all through the same typed commands)
 ```
 
-Every editor, and the AI assistant too, changes the robot through the same set of commands. That's why every change can be undone, checked and drawn the same way. **[ARCHITECTURE.md](ARCHITECTURE.md)** has the whole design.
+Every editor, and the AI assistant too, changes the robot through the same set of commands. That's why every change can be undone, checked and drawn the same way. **[ARCHITECTURE.md](ARCHITECTURE.md)** has the whole design, and **[CONTRIBUTING.md](CONTRIBUTING.md)** shows which folder does what.
 
 <details>
 <summary><b>Everything that works, step by step</b></summary>
@@ -153,7 +153,7 @@ The whole path is tested through the real interface by `e2e/v1-flow.mjs`.
 There are four example robots to start from or to open in the demo (`/robots`). A project also has a **Power** page
 (battery life under load, what hangs on each supply) and a **Parts list** with a CSV download. Projects can be
 duplicated with their code, and moved between accounts as a single `robot.yaml`. Outside a project there are a part
-comparison (`/parts/compare`), calculators (`/tools`) and a list of all validation rules (`/checks`).
+comparison (`/parts/compare`), challenges for the simulator (`/challenges`), calculators (`/tools`) and a list of all validation rules (`/checks`).
 
 Every change is a numbered revision, with history and restore. The AI assistant is optional (`ANTHROPIC_API_KEY`). It edits the robot only through typed tools, and returns a proposal you apply or throw away.
 

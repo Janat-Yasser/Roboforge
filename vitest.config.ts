@@ -6,6 +6,7 @@ const pkg = (name: string) => fileURLToPath(new URL(`./packages/${name}/src/inde
 export default defineConfig({
   resolve: {
     alias: {
+      "@": fileURLToPath(new URL("./apps/web/src", import.meta.url)),
       "@roboforge/codegen/export": fileURLToPath(new URL("./packages/codegen/src/export.ts", import.meta.url)),
       "@roboforge/spec": pkg("spec"),
       "@roboforge/catalog": pkg("catalog"),
@@ -16,5 +17,5 @@ export default defineConfig({
       "@roboforge/db": pkg("db"),
     },
   },
-  test: { include: ["packages/*/test/**/*.test.ts", "apps/worker/test/**/*.test.ts", "apps/web/test/**/*.test.ts"], environment: "node" },
+  test: { include: ["test/**/*.test.ts", "packages/*/test/**/*.test.ts", "apps/worker/test/**/*.test.ts", "apps/web/test/**/*.test.ts"], environment: "node" },
 });
