@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { notFound } from "next/navigation";
-import { TutorialView } from "@/components/learn/tutorial-view";
-import { TUTORIALS, tutorialBySlug } from "@/lib/tutorials";
+import { TutorialView } from "@/features/learn/tutorial-view";
+import { TUTORIALS, tutorialBySlug } from "@/features/learn/tutorials";
 
 export function generateStaticParams() {
   return TUTORIALS.map((t) => ({ slug: t.slug }));

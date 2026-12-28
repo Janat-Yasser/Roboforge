@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import { Calculators } from "@/components/tools/calculators";
+import { Calculators } from "@/features/calculators/calculators";
 import { PageHead } from "@/components/ui/page-head";
 
 export const metadata = { title: "Calculators" };

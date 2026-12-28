@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { builtinCatalog } from "@roboforge/catalog";
 import { CHALLENGES, TEMPLATE_IDS } from "@roboforge/ir";
-import { diagnose, MISTAKES } from "../src/lib/broken";
-import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, standardResistors, wheelSpeed } from "../src/lib/calc";
-import { parseRecords } from "../src/lib/challenge-records";
-import { compareParts, magnitude, partSpecs } from "../src/lib/part-facts";
-import { ROBOTS } from "../src/lib/robots";
-import { traceOf } from "../src/lib/traces";
+import { diagnose, MISTAKES } from "../src/features/checks/broken";
+import { divider, driverFit, fmtOhms, ledResistor, runtimeHours, standardResistors, wheelSpeed } from "../src/features/calculators/calc";
+import { parseRecords } from "../src/features/challenges/challenge-records";
+import { compareParts, magnitude, partSpecs } from "../src/features/parts/part-facts";
+import { ROBOTS } from "../src/features/robots/robots";
+import { traceOf } from "../src/features/robots/traces";
 
 const part = (id: string) => builtinCatalog().get(id)!;
 

@@ -2,10 +2,10 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { ALL_CATEGORIES, createDefaultRegistry } from "@roboforge/codegen";
-import { MistakeDrawing } from "@/components/checks/mistake-drawing";
-import { SeverityIcon } from "@/components/ide/validation-bar";
+import { MistakeDrawing } from "@/features/checks/mistake-drawing";
+import { SeverityIcon } from "@/features/ide/validation-bar";
 import { PageHead } from "@/components/ui/page-head";
-import { diagnose, MISTAKES } from "@/lib/broken";
+import { diagnose, MISTAKES } from "@/features/checks/broken";
 
 export const metadata = { title: "What it checks" };
 

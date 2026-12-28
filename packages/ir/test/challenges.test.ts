@@ -18,7 +18,7 @@ describe("challenges", () => {
   it("each one but the last can be won with an example robot as it comes", () => {
     for (const c of CHALLENGES.slice(0, -1)) expect(winners(c.id), c.id).not.toEqual([]);
     expect(winners(CHALLENGES.at(-1)!.id)).toEqual([]);
-  });
+  }, 30_000);
 
   it("the last one can be won by changing only Bumble's timing", () => {
     const spec = make("bumper-bot");

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { notFound } from "next/navigation";
-import { RobotView } from "@/components/robots/robot-view";
-import { ROBOTS, robotBySlug } from "@/lib/robots";
+import { RobotView } from "@/features/robots/robot-view";
+import { ROBOTS, robotBySlug } from "@/features/robots/robots";
 import { currentUser } from "@/server/auth";
 
 export function generateStaticParams() {

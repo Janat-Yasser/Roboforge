@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { buildRobotIR, CHALLENGES, notAllowed } from "@roboforge/ir";
-import { ChallengeList } from "@/components/challenges/challenge-list";
+import { ChallengeList } from "@/features/challenges/challenge-list";
 import { PageHead } from "@/components/ui/page-head";
 import { builtinCatalog, demoSpec } from "@/lib/demo";
-import { ROBOTS } from "@/lib/robots";
+import { ROBOTS } from "@/features/robots/robots";
 
 export const metadata = { title: "Challenges" };
 

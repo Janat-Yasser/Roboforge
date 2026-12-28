@@ -116,7 +116,7 @@ Robot Specification (robot.yaml)  →  Robot IR  →  Validation  →  Code gene
  Hardware · Wiring · Behavior editors · YAML · AI assistant   (all through the same typed commands)
 ```
 
-Every editor, and the AI assistant too, changes the robot through the same set of commands. That's why every change can be undone, checked and drawn the same way. **[ARCHITECTURE.md](ARCHITECTURE.md)** has the whole design.
+Every editor, and the AI assistant too, changes the robot through the same set of commands. That's why every change can be undone, checked and drawn the same way. **[ARCHITECTURE.md](ARCHITECTURE.md)** has the whole design, and **[CONTRIBUTING.md](CONTRIBUTING.md)** shows which folder does what.
 
 <details>
 <summary><b>Everything that works, step by step</b></summary>

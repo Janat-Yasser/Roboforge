@@ -5,11 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { Box, Columns2, LayoutGrid } from "lucide-react";
-import { HardwareCanvas } from "@/components/hardware/hardware-canvas";
-import { LibraryPanel } from "@/components/hardware/library-panel";
-import { HardwarePropertiesPanel } from "@/components/hardware/properties-panel";
-import { BomTable } from "@/components/hardware/bom-table";
-import { Robot3DPanel } from "@/components/hardware/robot-3d-panel";
+import { HardwareCanvas } from "@/features/hardware/hardware-canvas";
+import { LibraryPanel } from "@/features/hardware/library-panel";
+import { HardwarePropertiesPanel } from "@/features/hardware/properties-panel";
+import { BomTable } from "@/features/hardware/bom-table";
+import { Robot3DPanel } from "@/features/hardware/robot-3d-panel";
 
 type View = "canvas" | "3d" | "split";
 const VIEWS: { id: View; label: string; icon: typeof Box }[] = [

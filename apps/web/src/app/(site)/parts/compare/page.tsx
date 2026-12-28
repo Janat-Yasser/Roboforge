@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
 import { Suspense } from "react";
-import { ComparePartsView } from "@/components/parts/compare-parts";
+import { ComparePartsView } from "@/features/parts/compare-parts";
 import { PageHead } from "@/components/ui/page-head";
 import { publicParts } from "@/server/services/public-catalog";
 

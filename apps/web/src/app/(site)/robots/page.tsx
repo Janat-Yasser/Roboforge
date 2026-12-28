@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Janat Yasser. All rights reserved.
-import { RobotsIndex } from "@/components/robots/robots-index";
-import { ROBOTS } from "@/lib/robots";
-import { traceOf } from "@/lib/traces";
+import { RobotsIndex } from "@/features/robots/robots-index";
+import { ROBOTS } from "@/features/robots/robots";
+import { traceOf } from "@/features/robots/traces";
 
 export const metadata = { title: "Example robots" };
 
